@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aiden Aether | Browser AI Lab</title>
+<title>Aiden Aether | Browser AI Lab 1.1</title>
 <style>
 :root{color-scheme:dark;--bg:#101820;--surface:#182631;--line:#2b3c48;--muted:#a4b7c2;--text:#eef7f9;--accent:#70e3ca;--accent-dark:#113e3a;--warn:#f3bc74}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#17313b 0%,var(--bg) 44%);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}button,textarea{font:inherit}
@@ -27,7 +27,7 @@ form{margin-top:auto;border-top:1px solid var(--line);padding:16px 20px;display:
 </head>
 <body>
 <header>
- <div class="brand"><div class="mark" aria-hidden="true">A</div><div><strong>Aiden Aether</strong><div class="sub">Browser AI Lab</div></div></div>
+ <div class="brand"><div class="mark" aria-hidden="true">A</div><div><strong>Aiden Aether</strong><div class="sub">Browser AI Lab · 1.1</div></div></div>
  <div class="pill" aria-live="polite"><span class="dot" id="dot"></span><span id="state">Not loaded</span></div>
 </header>
 <main>
@@ -52,7 +52,7 @@ form{margin-top:auto;border-top:1px solid var(--line);padding:16px 20px;display:
     <button class="suggest" disabled data-prompt="Translate 'Good morning, how are you?' into Spanish.">Translate Spanish</button>
   </div></div>
  </div>
- <form id="form"><textarea id="prompt" maxlength="1300" rows="2" disabled aria-label="Message" placeholder="Load the model to start chatting"></textarea><button class="primary" id="send" disabled>Send</button></form>
+ <form id="form"><textarea id="prompt" maxlength="800" rows="2" disabled aria-label="Message" placeholder="Load the model to start chatting"></textarea><button class="primary" id="send" disabled>Send</button></form>
  <div class="footer">Local browser inference · Session-only conversation · No background learning</div>
 </section>
 </main>
@@ -63,7 +63,8 @@ const empty=byId("empty");
 const MODEL="Qwen2.5-0.5B-Instruct-q4f32_1-MLC";
 const WEBLLM="https://esm.run/@mlc-ai/web-llm@0.2.89";
 const system={role:"system",content:"You are Aiden, a browser-based AI test assistant. Answer concisely and honestly. State uncertainty when necessary. You cannot access the internet, run code, modify files, or retain information beyond this conversation."};
-let engine=null, history=[], busy=false, compatible=false;
+let engine=null, history=[], busy=false, compatible=false, reloadRequired=false;
+const CHAT_OPTIONS={context_window_size:1024};
 function state(text,style=""){byId("state").textContent=text;byId("dot").className="dot "+style;}
 function chatEnabled(on){prompt.disabled=!on;send.disabled=!on;clear.disabled=!on;document.querySelectorAll(".suggest").forEach(x=>x.disabled=!on);prompt.placeholder=on?"Ask Aiden a question…":"Load the model to start chatting";}
 function message(role,content,kind=""){
@@ -71,7 +72,7 @@ function message(role,content,kind=""){
  const element=document.createElement("div");element.className="message "+kind;const name=document.createElement("strong");name.textContent=role;const body=document.createElement("div");body.textContent=content;element.append(name,body);chat.appendChild(element);chat.scrollTop=chat.scrollHeight;return body;
 }
 async function checkDevice(){
- if(busy||engine)return;check.disabled=true;load.disabled=true;compatible=false;state("Checking","busy");
+ if(busy||engine||reloadRequired)return;check.disabled=true;load.disabled=true;compatible=false;state("Checking","busy");
  try{
   if(!window.isSecureContext)throw new Error("Open the published HTTPS GitHub Pages site.");
   if(!navigator.gpu)throw new Error("WebGPU is not available in this browser or is disabled by device policy.");
@@ -84,19 +85,28 @@ async function checkDevice(){
 }
 check.addEventListener("click",checkDevice);
 load.addEventListener("click",async()=>{
+ if(reloadRequired){window.location.reload();return;}
  if(!compatible||busy||engine)return;
  if(!confirm("Download the test model and run it on this device? Continue only if permitted by your workplace."))return;
  busy=true;load.disabled=true;check.disabled=true;state("Loading model","busy");progress.value=0;progressText.textContent="Loading browser inference library…";
  try{
   const webllm=await import(WEBLLM);
-  engine=await webllm.CreateMLCEngine(MODEL,{initProgressCallback:report=>{
+  const candidate=await webllm.CreateMLCEngine(MODEL,{initProgressCallback:report=>{
     const value=Number(report.progress);if(Number.isFinite(value))progress.value=Math.min(1,Math.max(0,value));
     progressText.textContent=report.text||"Preparing model…";
-  }});
-  progress.value=1;progressText.textContent="Model ready. Your prompts are processed by the browser model.";
+  }},CHAT_OPTIONS);
+  state("Testing inference","busy");
+  progressText.textContent="Model loaded. Verifying real text generation before enabling chat…";
+  const probe=await candidate.chat.completions.create({model:MODEL,messages:[{role:"user",content:"Say hello."}],temperature:0,max_tokens:12,stream:false});
+  const response=probe.choices?.[0]?.message?.content;
+  if(typeof response!=="string"||!response.trim())throw new Error("The startup inference test did not produce text.");
+  engine=candidate;
+  progress.value=1;progressText.textContent="Startup inference passed. Your prompts are processed by the browser model.";
   state("Engine ready","ready");load.textContent="Model loaded";chatEnabled(true);prompt.focus();
  }catch(e){
-  engine=null;state("Load failed","bad");progressText.textContent="Model could not load: "+(e.message||String(e))+". Check graphics support, available memory and permitted network access.";load.disabled=false;check.disabled=false;
+  engine=null;reloadRequired=true;chatEnabled(false);state("Engine not ready","bad");
+  progressText.textContent="Startup inference failed: "+(e.message||String(e))+". The device may not have sufficient WebGPU resources or may have restricted network access. Reload to retry.";
+  load.textContent="Reload page & retry";load.disabled=false;check.disabled=true;
  }finally{busy=false;}
 });
 clear.addEventListener("click",()=>{if(!engine||busy)return;history=[];chat.replaceChildren(empty);chatEnabled(true);prompt.value="";prompt.focus();});
@@ -108,7 +118,8 @@ byId("form").addEventListener("submit",async e=>{
  message("You",question,"user");const answer=message("Aiden","Thinking…");
  const turn={role:"user",content:question};let result="";
  try{
-  const chunks=await engine.chat.completions.create({messages:[system,...history,turn],temperature:0.65,max_tokens:350,stream:true});
+  const context=history.reduce((n,m)=>n+m.content.length,0)+question.length>1300?[]:history;
+  const chunks=await engine.chat.completions.create({model:MODEL,messages:[system,...context,turn],temperature:0.65,max_tokens:160,stream:true});
   for await(const chunk of chunks){
    result+=chunk.choices?.[0]?.delta?.content??"";
    if(result){answer.textContent=result;chat.scrollTop=chat.scrollHeight;}
@@ -116,11 +127,15 @@ byId("form").addEventListener("submit",async e=>{
   if(!result.trim())throw new Error("Model returned no text.");
   history.push(turn,{role:"assistant",content:result});
   // Keep the working context small; retain the most recent complete turns only.
-  while(history.length>4)history.splice(0,2);
-  while(history.length>2&&history.reduce((n,m)=>n+m.content.length,0)>4500)history.splice(0,2);
+  while(history.length>2)history.splice(0,2);
   state("Engine ready","ready");
- }catch(err){answer.textContent=result||"No answer generated.";message("Engine message","Generation failed: "+(err.message||String(err)),"error");state("Generation error","bad");}
- finally{busy=false;chatEnabled(true);prompt.focus();}
+ }catch(err){
+  answer.textContent=result||"No answer generated.";
+  message("Engine message","Generation failed: "+(err.message||String(err))+". Reload the model to retry. If it keeps failing, this device may not support the model.","error");
+  state("Reload required","bad");progressText.textContent="The model did not complete this request. Reload the page to release and reinitialize the GPU.";
+  engine=null;reloadRequired=true;load.textContent="Reload page & retry";load.disabled=false;
+ }
+ finally{busy=false;chatEnabled(Boolean(engine));if(engine)prompt.focus();}
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();byId("form").requestSubmit();}});
 </script>
