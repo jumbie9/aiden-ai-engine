@@ -22,6 +22,8 @@ async function send(forceImage=false){
   if(image?.mode==="browser_illustration"){const b=bubble("Aiden","Here is your locally drawn illustration.");const img=document.createElement("img");img.src=globalThis.AidenBrowserImages.render(image.spec,image.prompt);b.append(globalThis.AidenBrowserImages.attach(img,true));}
   else if(image){bubble("Aiden",image.answer)}
   else{
+   const knowledge=globalThis.AidenKnowledgeReader?.route(q);
+   if(knowledge){const b=bubble("Aiden",knowledge.answer);globalThis.AidenKnowledgeReader.attach(b,knowledge.sources);return}
    const local=globalThis.AidenBrowserWorkspace.route(q);
    const work=await globalThis.AidenBrowserCode?.route(q,local)||local;
    if(work){const b=bubble("Aiden",work.answer);for(const a of work.artifacts||[])if(a.kind==="browser_website")globalThis.AidenBrowserWorkspace.attach(b,a);else if(a.kind==="browser_code")globalThis.AidenBrowserCode.attach(b,a);}
