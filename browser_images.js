@@ -85,5 +85,5 @@
  }
  globalThis.AidenBrowserImages={extract,scene,route,render,attach};
  const status=typeof document!=="undefined"?document.getElementById?.("browserImageStatus"):null;
- if(status)status.textContent="Local image tool ready · simple illustrated PNG scenes";
+ if(status)status.textContent="Vision 2 neural scenes and local illustrated PNGs";
 })();

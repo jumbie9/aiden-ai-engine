@@ -37,9 +37,9 @@
   if(!Object.hasOwn(TYPES,a.language)||typeof a.code!=="string"||a.code.length>12000)return;
   const panel=document.createElement("section");panel.className="web-preview";
   const bar=document.createElement("div");bar.className="web-preview-head";
-  const title=document.createElement("h3");title.textContent="Model-drafted source · "+a.language.toUpperCase();
+  const title=document.createElement("h3");title.textContent=(a.local?"Local starter source · ":"Model-drafted source · ")+a.language.toUpperCase();
   const copy=document.createElement("button");copy.type="button";copy.className="quiet";copy.textContent="Copy source";copy.onclick=async()=>{try{await navigator.clipboard.writeText(a.code);copy.textContent="Copied"}catch{copy.textContent="Select source to copy"}};
-  const download=document.createElement("a");download.download="aiden_draft."+TYPES[a.language];download.href="data:text/plain;charset=utf-8,"+encodeURIComponent(a.code);download.textContent="Download source";download.onclick=e=>{if(!confirm("Save unreviewed model-generated source? Review it before running or deploying it."))e.preventDefault()};
+  const download=document.createElement("a");download.download="aiden_draft."+TYPES[a.language];download.href="data:text/plain;charset=utf-8,"+encodeURIComponent(a.code);download.textContent="Download source";download.onclick=e=>{if(!confirm("Save unreviewed source? Review it before running or deploying it."))e.preventDefault()};
   bar.append(title,copy,download);
   const pre=document.createElement("pre");pre.className="code-draft-source";pre.textContent=a.code;
   const note=document.createElement("small");note.textContent=(a.incomplete?"Possibly incomplete · ":"")+"Not executed. HTML and scripts are shown as source only. Download does not run the file.";

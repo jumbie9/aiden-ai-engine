@@ -1,0 +1,13 @@
+{
+  "schema": "aiden-starter-v1",
+  "items": [
+    {"id":"human:eng","text":"English uses the Latin alphabet. A question often changes the order of the subject and auxiliary verb: 'You are ready' becomes 'Are you ready?' This short example is a starting reference, not a language proficiency test."},
+    {"id":"programming:0","text":"Python is a programming language. A function can accept arguments, perform a computation, and return a result. Example: def add(a, b): return a + b. Calling add(2, 3) returns 5."},
+    {"id":"math:0","text":"Arithmetic covers operations such as addition, subtraction, multiplication and division. Multiplication of nonnegative whole numbers can be understood as repeated addition: 3 × 4 = 4 + 4 + 4 = 12."},
+    {"id":"science:0","text":"Photosynthesis is the process by which plants, algae and some bacteria use light energy to produce chemical energy. In oxygen-producing photosynthesis, water and carbon dioxide are used to form organic molecules and oxygen is released."},
+    {"id":"technology:0","text":"Computer science studies computation, algorithms, information and systems. An algorithm is a defined sequence of steps for solving a problem; a program implements instructions that a computer can execute."},
+    {"id":"world:1","text":"Geography studies places, environments and the relationships between people and their surroundings. Physical geography examines natural features, while human geography examines spatial patterns of human activities."},
+    {"id":"society:0","text":"Sociology studies human societies, social relationships, institutions and patterns of behavior. Researchers may use surveys, interviews, observation and other methods to gather evidence."},
+    {"id":"arts:0","text":"Visual arts communicate through visual forms such as drawing, painting, sculpture and photography. Composition describes how elements are arranged within a work. Color, line, shape, scale and contrast influence that arrangement."}
+  ]
+}
