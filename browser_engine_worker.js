@@ -8,7 +8,7 @@ let engine=null,model=null,history=[],busy=false,tier="compact";
 function emit(id,type,data={}){self.postMessage({id,type,...data});}
 self.onmessage=async ({data})=>{
  const {id,type}=data||{};
- if(!Number.isSafeInteger(id)||!["load","chat","code"].includes(type))return;
+ if(!Number.isSafeInteger(id)||!["load","chat","code","reset"].includes(type))return;
  if(busy){emit(id,"error",{message:"Browser engine is busy."});return;}
  busy=true;
  try{
@@ -28,6 +28,8 @@ self.onmessage=async ({data})=>{
    const probe=await candidate.chat.completions.create({model,messages:[{role:"user",content:"Say hello."}],max_tokens:12,temperature:0,stream:false});
    if(typeof probe.choices?.[0]?.message?.content!=="string"||!probe.choices[0].message.content.trim())throw Error("The startup test returned no text.");
    engine=candidate;history=[];emit(id,"ready",{model});
+  }else if(type==="reset"){
+   if(!engine)throw Error("Browser model is not loaded.");history=[];emit(id,"reset",{model});
   }else if(type==="code"){
    if(!engine)throw Error("Browser model is not loaded.");
    const {question,language}=data;

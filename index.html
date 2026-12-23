@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-daeaezVoS9WIM/UcGFy9gvEyUNEAFXy3+x29P5siGVg='; img-src 'self' data: blob:; connect-src 'self' https://en.wikipedia.org; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Aiden Aether 5.0 — Unified Intelligence</title>
-<link rel="stylesheet" href="./style.css?v=5.0">
+<title>Aiden Aether 5.1 — Unified Intelligence</title>
+<link rel="stylesheet" href="./style.css?v=5.1">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="mark" aria-hidden="true">A</span><div><strong>Aiden Aether</strong><small>5.0 · Unified Intelligence</small></div></div><span id="provider">Local tools</span></header>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">A</span><div><strong>Aiden Aether</strong><small>5.1 · Unified Intelligence</small></div></div><span id="provider">Local tools</span></header>
 <main class="workspace">
 <aside>
 <h2>Aiden at your service</h2><p>One conversation for research, images, websites, memory and programming.</p>
@@ -15,14 +15,14 @@
 <button type="button" class="example" data-prompt="Generate a neural image of a tree at sunset">Generate an image</button>
 <button type="button" class="example" data-prompt="Write a simple HTML Hello World website and display it here">Build a website</button>
 <button type="button" class="example" data-prompt="Learn across all subjects">Learn across all subjects</button>
-<button type="button" class="example" data-prompt="Learn Guyanese Patwa">Learn Guyanese Patwa</button>
+<button type="button" class="example" data-prompt="Find information about the history of Guyanese Creole">Research a topic</button><button type="button" class="example" data-prompt="Learn Guyanese Patwa">Learn Guyanese Patwa</button>
 <button type="button" class="example" data-prompt="What have you learned independently?">Show learned knowledge</button>
 <button type="button" class="example" data-prompt="Improve the calculator division by zero">Improve code</button>
 <button type="button" class="example" data-prompt="Show saved images">Show saved images</button>
 </div>
 <p class="privacy">No paid inference API. Device storage is not encrypted; keep confidential information out of public research and source imports.</p>
 </aside>
-<section class="conversation" aria-label="Conversation"><div class="heading"><div><h1>Conversation</h1><small class="heading-sub">All engines in this chat</small></div><button id="newChat" class="quiet" type="button">Clear view</button></div>
+<section class="conversation" aria-label="Conversation"><div class="heading"><div><h1>Conversation</h1><small class="heading-sub">Natural requests · contextual follow-ups</small></div><button id="newChat" class="quiet" type="button">New chat</button></div>
 <div class="controls">
 <div class="actions"><label>Browser model <select id="browserModelChoice"><option value="compact">Compact · 0.5B</option><option value="balanced">Balanced · 1.5B</option></select></label><button id="browserModelLoad" type="button">Load browser AI</button><button id="browserModelServer" type="button" class="quiet" hidden>Stop browser AI</button><input type="checkbox" id="browserModelRemember" hidden disabled></div>
 <small id="browserModelStatus" role="status">Local tools work without a language model. Optional Qwen downloads to your device.</small>
@@ -31,26 +31,26 @@
 <div class="engine-grid">
 <section><h3>Knowledge &amp; learning</h3><small id="knowledgeStatus" role="status">Opening library…</small><button id="learningToggle" type="button" class="quiet" disabled>Start learning</button><div class="import-tools"><label>Import prior Knowledge Hub JSON<input type="file" id="knowledgeImport" accept=".json,application/json" disabled></label><button id="knowledgeExport" type="button" class="quiet" disabled>Export knowledge</button></div></section>
 <section><h3>Programming workspace</h3><small id="developerStatus" role="status">Opening code workspace…</small><div class="import-tools"><label>Import Developer Engine backup<input type="file" id="developerImport" accept=".json,application/json" disabled></label><button type="button" id="developerExport" class="quiet" disabled>Export developer backup</button><label>Import text source files<input type="file" id="sourceImport" multiple></label><label>Import test cases JSON<input id="testImport" type="file" accept=".json,application/json"></label></div></section>
-<section><h3>Memory &amp; speech</h3><div class="actions"><label><input type="checkbox" id="browserDeviceMemory"> Use device memory</label><button id="browserMemoryClear" class="quiet" type="button" disabled>Clear memory</button></div><small id="browserWorkspaceStatus" role="status">Opening device notes…</small><label><input id="speak" type="checkbox"> Speak text replies</label></section>
+<section><h3>Memory &amp; speech</h3><div class="actions"><label><input type="checkbox" id="browserDeviceMemory"> Use device memory</label><button id="browserMemoryClear" class="quiet" type="button" disabled>Clear memory</button></div><small id="browserWorkspaceStatus" role="status">Opening device notes…</small><label><input id="speak" type="checkbox"> Speak text replies</label><div class="chat-history-settings"><label><input id="historyToggle" type="checkbox" disabled> Keep recent chat text on this device</label><small id="historyStatus" role="status">Opening conversation history…</small><button type="button" class="quiet" id="historyClear" disabled>Clear saved chat</button></div></section>
 <section><h3>Image engine</h3><small id="browserImageStatus" role="status">Vision 2 and local illustration</small><small>Eight trained scene types. No photorealistic general image model.</small></section>
 </div></details></div>
 <div id="messages" role="log" aria-live="polite"><div class="welcome"><h2>What can I help you with?</h2><p>Ask me to learn, create, research, remember or write code.</p></div></div>
 <form id="chatForm"><label for="question" class="visually-hidden">Message</label><textarea id="question" maxlength="800" rows="3" placeholder="Ask Aiden anything…" required></textarea><div class="compose"><span id="presence" role="status">Ready</span><button class="quiet" id="image" type="button">Generate image</button><button id="send" type="submit">Send</button></div></form>
 </section></main><p id="notice" role="status"></p>
-<script src="./device_store.js?v=5.0"></script>
-<script src="./browser_images.js?v=5.0"></script>
-<script src="./vision-mini.js?v=5.0"></script>
-<script src="./vision2.js?v=5.0"></script>
-<script src="./browser_workspace.js?v=5.0"></script>
-<script src="./browser_code.js?v=5.0"></script>
-<script src="./browser_chat.js?v=5.0"></script>
-<script src="./knowledge_pack.js?v=5.0"></script>
-<script src="./knowledge_core.js?v=5.0"></script>
-<script src="./knowledge.js?v=5.0"></script>
-<script src="./safe-js.js?v=5.0"></script>
-<script src="./developer_core.js?v=5.0"></script>
-<script src="./zip.js?v=5.0"></script>
-<script src="./developer.js?v=5.0"></script>
-<script src="./gallery.js?v=5.0"></script>
-<script src="./page.js?v=5.0"></script>
+<script src="./device_store.js?v=5.1"></script>
+<script src="./browser_images.js?v=5.1"></script>
+<script src="./vision-mini.js?v=5.1"></script>
+<script src="./vision2.js?v=5.1"></script>
+<script src="./browser_workspace.js?v=5.1"></script>
+<script src="./browser_code.js?v=5.1"></script>
+<script src="./browser_chat.js?v=5.1"></script>
+<script src="./knowledge_pack.js?v=5.1"></script>
+<script src="./knowledge_core.js?v=5.1"></script><script src="./public_search.js?v=5.1"></script>
+<script src="./knowledge.js?v=5.1"></script>
+<script src="./safe-js.js?v=5.1"></script>
+<script src="./developer_core.js?v=5.1"></script>
+<script src="./zip.js?v=5.1"></script>
+<script src="./developer.js?v=5.1"></script>
+<script src="./gallery.js?v=5.1"></script>
+<script src="./request_router.js?v=5.1"></script><script src="./history.js?v=5.1"></script><script src="./page.js?v=5.1"></script>
 </body></html>

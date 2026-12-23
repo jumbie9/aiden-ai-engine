@@ -5,7 +5,7 @@
  const choice=$("browserModelChoice");
  const standalone=document.documentElement?.dataset?.aidenStandalone==="true";
  const scriptUrl=document.currentScript?.src;
- const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.0',scriptUrl).href:'/static/browser_engine_worker.js';
+ const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.1',scriptUrl).href:'/static/browser_engine_worker.js';
  const models={compact:new Set(["Qwen2.5-0.5B-Instruct-q4f16_1-MLC","Qwen2.5-0.5B-Instruct-q4f32_1-MLC"]),balanced:new Set(["Qwen2.5-1.5B-Instruct-q4f16_1-MLC","Qwen2.5-1.5B-Instruct-q4f32_1-MLC"])};
  let selected=false,ready=false,worker=null,pending=null,serial=0,model="",tier="compact";
  const modelLabel=()=>tier==="balanced"?"Qwen 1.5B":"Qwen 0.5B";
@@ -37,6 +37,7 @@
   if(data.type==="error"){p.reject(Error(String(data.message||"Browser engine failed.").slice(0,400)));return;}
   if(p.type==="load"&&data.type==="ready"&&models[tier].has(data.model)){p.resolve(data);return;}
   if(p.type==="chat"&&data.type==="answer"&&data.model===model&&typeof data.answer==="string"&&data.answer.trim()&&data.answer.length<=8000){p.resolve(data);return;}
+  if(p.type==="reset"&&data.type==="reset"&&data.model===model){p.resolve(data);return;}
   if(p.type==="code"&&data.type==="code"&&data.model===model&&typeof data.answer==="string"&&data.answer.trim()&&data.answer.length<=12000){p.resolve(data);return;}
   p.reject(Error("Invalid response from the browser engine."));
  }
@@ -86,6 +87,7 @@
   catch(e){destroy();display("Browser engine failed: "+e.message+" Reload the model.");throw Error("Code generation failed: "+e.message+" No cloud fallback was used.");}
   finally{syncButtons();}
  }
- window.AidenBrowserChat={active:()=>selected,ready:()=>ready,label:()=>selected?"browser · "+(ready?modelLabel():"not ready"):null,reply,generateCode};
+ async function reset(){if(!ready)return true;try{await call("reset",{},10000);return true}catch(e){destroy();display("Browser model stopped because its conversation could not be reset. Load it again.");syncButtons();return false}}
+ window.AidenBrowserChat={reset,active:()=>selected,ready:()=>ready,label:()=>selected?"browser · "+(ready?modelLabel():"not ready"):null,reply,generateCode};
  syncButtons();
 })();
