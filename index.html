@@ -1,143 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-aiden-standalone="true">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aiden Aether | Browser AI Lab 1.1</title>
-<style>
-:root{color-scheme:dark;--bg:#101820;--surface:#182631;--line:#2b3c48;--muted:#a4b7c2;--text:#eef7f9;--accent:#70e3ca;--accent-dark:#113e3a;--warn:#f3bc74}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#17313b 0%,var(--bg) 44%);color:var(--text);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}button,textarea{font:inherit}
-header{border-bottom:1px solid var(--line);background:#101b24b8;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px max(24px,calc((100vw - 1130px)/2))}
-.brand{display:flex;align-items:center;gap:12px}.mark{width:39px;height:39px;border:1px solid #5b9e93;border-radius:11px;display:grid;place-items:center;font-size:24px;color:var(--accent);font-weight:650;background:#1b3d3d}
-.brand strong{display:block;font-size:16px;letter-spacing:.03em}.sub{font-size:12px;color:var(--muted)}
-.pill{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.dot{width:9px;height:9px;background:#8798a4;border-radius:50%;flex:0 0 auto}.dot.ready{background:var(--accent)}.dot.bad{background:#ed9b88}.dot.busy{background:var(--warn)}
-main{max-width:1130px;margin:28px auto;padding:0 24px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px}
-aside,section{background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 45px #0002}
-aside{padding:22px;align-self:start}h1,h2,p{margin-top:0}h1{font-size:21px;font-weight:650;margin-bottom:7px;letter-spacing:-.02em}h2{font-size:15px;margin:0}p{color:var(--muted)}.eyebrow{font-size:12px;color:var(--accent);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
-.info{padding:15px 0;border-top:1px solid var(--line);margin-top:11px}.info strong{font-size:13px;display:block;font-weight:650}.info p{font-size:13px;margin:4px 0 0}.tip{font-size:12px;margin:15px 0 0}.warning{color:var(--warn)}
-button{cursor:pointer;border:1px solid var(--line);border-radius:9px;color:var(--text);background:#20343f;padding:10px 14px;font-weight:600}button:hover:not(:disabled){border-color:#78bbb3;background:#29444e}button:disabled{opacity:.43;cursor:not-allowed}
-.primary{background:var(--accent);border-color:transparent;color:#102d2c}.primary:hover:not(:disabled){background:#9bf3df;color:#102d2c}.full{width:100%}
-progress{width:100%;height:8px;accent-color:var(--accent);display:block;margin:12px 0 8px}#progressText{font-size:12px;color:var(--muted);overflow-wrap:anywhere;min-height:2.3em;margin-bottom:0}
-section{min-height:625px;display:flex;flex-direction:column}.section-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line);gap:10px}
-.chat{height:440px;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:16px}.empty{margin:auto 0;max-width:460px}.empty h1{font-size:30px;line-height:1.25}.suggestions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.suggestions button{font-size:13px;padding:9px 11px}
-.message{padding:13px 15px;border:1px solid var(--line);border-radius:12px;max-width:92%;align-self:flex-start;background:#15232c;overflow-wrap:anywhere}.message.user{align-self:flex-end;background:#1c393e;border-color:#31565b}.message strong{display:block;color:var(--accent);font-size:12px;margin-bottom:6px}.message div{white-space:pre-wrap}.message.error{border-color:#8e625a;color:#f3c0b6}.message.error strong{color:#f3c0b6}
-form{margin-top:auto;border-top:1px solid var(--line);padding:16px 20px;display:flex;align-items:flex-end;gap:10px}textarea{resize:vertical;min-height:52px;max-height:160px;flex:1;width:100%;background:#101c25;border:1px solid #344854;color:var(--text);border-radius:10px;padding:11px 13px;outline:none}textarea:focus{border-color:var(--accent)}form button{min-height:52px}.footer{padding:0 20px 15px;color:var(--muted);font-size:12px}
-@media(max-width:760px){header{padding:16px}main{grid-template-columns:1fr;margin:16px auto;padding:0 12px;gap:12px}aside{padding:16px}.chat{height:400px;padding:16px}.section-head{padding:12px 15px}section{min-height:530px}.pill{font-size:12px}form{padding:12px 14px}.message{max-width:100%}}
-</style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-daeaezVoS9WIM/UcGFy9gvEyUNEAFXy3+x29P5siGVg='; img-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Aiden Aether 4.22 — Browser edition</title>
+<link rel="stylesheet" href="./style.css?v=4.22">
 </head>
 <body>
-<header>
- <div class="brand"><div class="mark" aria-hidden="true">A</div><div><strong>Aiden Aether</strong><div class="sub">Browser AI Lab · 1.1</div></div></div>
- <div class="pill" aria-live="polite"><span class="dot" id="dot"></span><span id="state">Not loaded</span></div>
-</header>
-<main>
-<aside>
- <div class="eyebrow">Inference engine</div>
- <h1>Run AI in your browser</h1>
- <p>Test a small language model on this device, without a paid inference API or API key.</p>
- <div class="info"><strong>Qwen 2.5 · 0.5B Instruct</strong><p>Lightweight model for checking compatibility and basic chat. It is not the full Aiden model.</p></div>
- <div class="info"><strong>Browser compatibility</strong><p id="compat">Not checked yet. Requires an HTTPS page, WebGPU and sufficient graphics memory.</p><button id="check" class="full" style="margin-top:10px">Check device</button></div>
- <button id="load" class="primary full" disabled>Download &amp; load model</button>
- <progress id="progress" value="0" max="1" aria-label="Model loading progress"></progress>
- <p id="progressText" aria-live="polite">Check your device before starting.</p>
- <p class="tip warning">First load downloads model files (hundreds of MB or more) and may cache them in the browser. Use only if your workplace permits it.</p>
- <p class="tip">No chat history is saved by this page. Do not enter confidential information. Model downloads come from external repositories.</p>
-</aside>
-<section aria-label="Chat">
- <div class="section-head"><h2>Conversation</h2><button id="clear" disabled>New chat</button></div>
- <div class="chat" id="chat" aria-live="polite">
-  <div class="empty" id="empty"><div class="eyebrow">Browser test</div><h1>Start your first conversation.</h1><p>Check your device, load the model, then try a prompt.</p><div class="suggestions">
-    <button class="suggest" disabled data-prompt="Explain how computers learn in three short sentences.">Explain AI</button>
-    <button class="suggest" disabled data-prompt="Write a minimal HTML Hello World website. Show the code only.">Write HTML</button>
-    <button class="suggest" disabled data-prompt="Translate 'Good morning, how are you?' into Spanish.">Translate Spanish</button>
-  </div></div>
- </div>
- <form id="form"><textarea id="prompt" maxlength="800" rows="2" disabled aria-label="Message" placeholder="Load the model to start chatting"></textarea><button class="primary" id="send" disabled>Send</button></form>
- <div class="footer">Local browser inference · Session-only conversation · No background learning</div>
-</section>
-</main>
-<script type="module">
-const byId = id => document.getElementById(id);
-const check=byId("check"), load=byId("load"), clear=byId("clear"), prompt=byId("prompt"), send=byId("send"), chat=byId("chat"), progress=byId("progress"), progressText=byId("progressText"), compat=byId("compat");
-const empty=byId("empty");
-const MODEL="Qwen2.5-0.5B-Instruct-q4f32_1-MLC";
-const WEBLLM="https://esm.run/@mlc-ai/web-llm@0.2.89";
-const system={role:"system",content:"You are Aiden, a browser-based AI test assistant. Answer concisely and honestly. State uncertainty when necessary. You cannot access the internet, run code, modify files, or retain information beyond this conversation."};
-let engine=null, history=[], busy=false, compatible=false, reloadRequired=false;
-const CHAT_OPTIONS={context_window_size:1024};
-function state(text,style=""){byId("state").textContent=text;byId("dot").className="dot "+style;}
-function chatEnabled(on){prompt.disabled=!on;send.disabled=!on;clear.disabled=!on;document.querySelectorAll(".suggest").forEach(x=>x.disabled=!on);prompt.placeholder=on?"Ask Aiden a question…":"Load the model to start chatting";}
-function message(role,content,kind=""){
- empty.remove();
- const element=document.createElement("div");element.className="message "+kind;const name=document.createElement("strong");name.textContent=role;const body=document.createElement("div");body.textContent=content;element.append(name,body);chat.appendChild(element);chat.scrollTop=chat.scrollHeight;return body;
-}
-async function checkDevice(){
- if(busy||engine||reloadRequired)return;check.disabled=true;load.disabled=true;compatible=false;state("Checking","busy");
- try{
-  if(!window.isSecureContext)throw new Error("Open the published HTTPS GitHub Pages site.");
-  if(!navigator.gpu)throw new Error("WebGPU is not available in this browser or is disabled by device policy.");
-  const adapter=await navigator.gpu.requestAdapter();
-  if(!adapter)throw new Error("No compatible WebGPU graphics adapter was found.");
-  compatible=true;compat.textContent="WebGPU adapter found. Actual model loading will confirm available memory.";
-  state("Device detected");progressText.textContent="Ready to download the test model.";load.disabled=false;
- }catch(e){state("Not supported","bad");compat.textContent=e.message||String(e);progressText.textContent="This device cannot run the test yet. Do not bypass workplace restrictions.";}
- finally{check.disabled=false;}
-}
-check.addEventListener("click",checkDevice);
-load.addEventListener("click",async()=>{
- if(reloadRequired){window.location.reload();return;}
- if(!compatible||busy||engine)return;
- if(!confirm("Download the test model and run it on this device? Continue only if permitted by your workplace."))return;
- busy=true;load.disabled=true;check.disabled=true;state("Loading model","busy");progress.value=0;progressText.textContent="Loading browser inference library…";
- try{
-  const webllm=await import(WEBLLM);
-  const candidate=await webllm.CreateMLCEngine(MODEL,{initProgressCallback:report=>{
-    const value=Number(report.progress);if(Number.isFinite(value))progress.value=Math.min(1,Math.max(0,value));
-    progressText.textContent=report.text||"Preparing model…";
-  }},CHAT_OPTIONS);
-  state("Testing inference","busy");
-  progressText.textContent="Model loaded. Verifying real text generation before enabling chat…";
-  const probe=await candidate.chat.completions.create({model:MODEL,messages:[{role:"user",content:"Say hello."}],temperature:0,max_tokens:12,stream:false});
-  const response=probe.choices?.[0]?.message?.content;
-  if(typeof response!=="string"||!response.trim())throw new Error("The startup inference test did not produce text.");
-  engine=candidate;
-  progress.value=1;progressText.textContent="Startup inference passed. Your prompts are processed by the browser model.";
-  state("Engine ready","ready");load.textContent="Model loaded";chatEnabled(true);prompt.focus();
- }catch(e){
-  engine=null;reloadRequired=true;chatEnabled(false);state("Engine not ready","bad");
-  progressText.textContent="Startup inference failed: "+(e.message||String(e))+". The device may not have sufficient WebGPU resources or may have restricted network access. Reload to retry.";
-  load.textContent="Reload page & retry";load.disabled=false;check.disabled=true;
- }finally{busy=false;}
-});
-clear.addEventListener("click",()=>{if(!engine||busy)return;history=[];chat.replaceChildren(empty);chatEnabled(true);prompt.value="";prompt.focus();});
-document.querySelectorAll(".suggest").forEach(b=>b.addEventListener("click",()=>{if(!engine||busy)return;prompt.value=b.dataset.prompt;prompt.focus();}));
-byId("form").addEventListener("submit",async e=>{
- e.preventDefault();if(!engine||busy)return;
- const question=prompt.value.trim();if(!question)return;
- busy=true;chatEnabled(false);state("Generating","busy");prompt.value="";
- message("You",question,"user");const answer=message("Aiden","Thinking…");
- const turn={role:"user",content:question};let result="";
- try{
-  const context=history.reduce((n,m)=>n+m.content.length,0)+question.length>1300?[]:history;
-  const chunks=await engine.chat.completions.create({model:MODEL,messages:[system,...context,turn],temperature:0.65,max_tokens:160,stream:true});
-  for await(const chunk of chunks){
-   result+=chunk.choices?.[0]?.delta?.content??"";
-   if(result){answer.textContent=result;chat.scrollTop=chat.scrollHeight;}
-  }
-  if(!result.trim())throw new Error("Model returned no text.");
-  history.push(turn,{role:"assistant",content:result});
-  // Keep the working context small; retain the most recent complete turns only.
-  while(history.length>2)history.splice(0,2);
-  state("Engine ready","ready");
- }catch(err){
-  answer.textContent=result||"No answer generated.";
-  message("Engine message","Generation failed: "+(err.message||String(err))+". Reload the model to retry. If it keeps failing, this device may not support the model.","error");
-  state("Reload required","bad");progressText.textContent="The model did not complete this request. Reload the page to release and reinitialize the GPU.";
-  engine=null;reloadRequired=true;load.textContent="Reload page & retry";load.disabled=false;
- }
- finally{busy=false;chatEnabled(Boolean(engine));if(engine)prompt.focus();}
-});
-prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();byId("form").requestSubmit();}});
-</script>
-</body>
-</html>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">A</span><div><strong>Aiden Aether</strong><small>4.22 · Browser edition</small></div></div><span id="provider">Local tools</span></header>
+<main class="workspace"><aside><h2>Your device is the engine</h2><p>Draw simple scenes, compose static websites and remember notes here without a backend. Load the optional text model for conversation.</p><div class="panel"><h3>Try a command</h3><button type="button" class="example" data-prompt="Generate an image of a tree">Draw a tree</button><button type="button" class="example" data-prompt="Write a simple HTML Hello World website and display it here">Build a Hello World site</button><button type="button" class="example" data-prompt="Build a dark portfolio website for Rohan">Build a portfolio site</button></div><p class="privacy">Device notes are optional and unencrypted. Avoid confidential or workplace information. Model downloads require network access and may be large.</p></aside>
+<section class="conversation" aria-label="Conversation"><div class="heading"><h1>Conversation</h1><button id="newChat" class="quiet" type="button">Clear view</button></div>
+<div class="controls">
+<div class="actions"><button id="browserModelLoad" type="button">Load browser AI</button><button id="browserModelServer" type="button" class="quiet" hidden>Stop browser AI</button><input type="checkbox" id="browserModelRemember" hidden disabled></div>
+<small id="browserModelStatus" role="status">Local tools work without a language model. Optional Qwen downloads to this device.</small>
+<small id="browserImageStatus" role="status">Local image tool not loaded.</small>
+<div class="actions device"><label><input type="checkbox" id="browserDeviceMemory"> Use device memory</label><button id="browserMemoryClear" class="quiet" type="button" disabled>Clear device memory</button></div>
+<small id="browserWorkspaceStatus" role="status">Local workspace not loaded.</small>
+</div>
+<div id="messages" role="log" aria-live="polite"><div class="welcome"><h2>What would you like to create?</h2><p>A website, an illustration, or a conversation.</p></div></div>
+<form id="chatForm"><label for="question" class="visually-hidden">Message</label><textarea id="question" maxlength="800" rows="3" placeholder="Ask Aiden anything…" required></textarea><div class="compose"><span id="presence" role="status">Ready</span><button class="quiet" id="image" type="button">Generate image</button><button id="send" type="submit">Send</button></div></form></section></main>
+<p id="notice" role="status"></p>
+<script src="./browser_images.js?v=4.22"></script><script src="./browser_workspace.js?v=4.22"></script><script src="./browser_chat.js?v=4.22"></script><script src="./page.js?v=4.22"></script>
+</body></html>
