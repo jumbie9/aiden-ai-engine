@@ -1,0 +1,25 @@
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
+globalThis.crypto??=crypto.webcrypto;
+const P=require("../knowledge_pack.js"),C=require("../knowledge_core.js"),curr=C.curriculum(require("../curriculum.json")),T=Date.UTC(2026,11,23);
+const mk=(t,i)=>({title:t.title,ns:0,pageid:100+i,revisions:[{revid:1000+i,timestamp:"2026-12-20T00:00:00Z"}],extract:"Test fixture evidence about "+t.name+". ".repeat(25)});
+(async()=>{
+ assert.equal(curr.targets.length,8109);const data=P.empty(),rows=C.choose(curr,data,2,T);assert.equal(rows.length,16);assert.equal(new Set(rows.map(t=>t.track)).size,8);assert.equal(rows[0].name,"Guyanese Creole");
+ assert.equal(new URL(C.url(rows)).searchParams.get("origin"),"*");assert.equal(new URL(C.url(rows)).searchParams.get("exlimit"),"16");
+ const fixture={query:{pages:rows.map(mk)}};fixture.query.pages[1].missing=true;fixture.query.pages[2].pageprops={disambiguation:""};
+ let r=C.parseResponse(fixture,rows,T);assert.equal(r.filter(x=>x.source).length,14);assert.equal(r[0].source.url,"https://en.wikipedia.org/w/index.php?oldid=1000");
+ let next=C.apply(data,r,T);assert.equal(next.records.length,16);assert.equal(next.rounds,1);assert.equal(next.cooldownUntil,T+60000);
+ assert.ok(C.choose(curr,next,1,T+60000).every(t=>!rows.some(x=>x.id===t.id)));
+ const redirect={query:{normalized:[{from:rows[0].title,to:"Creolese"}],pages:[{...mk(rows[0],1),title:"Creolese"}]}};
+ assert.ok(C.parseResponse(redirect,[rows[0]],T)[0].detail.includes("redirect"));
+ const pack=await P.make(next);assert.deepEqual(await P.read(pack),next);const bad=JSON.parse(JSON.stringify(pack));bad.payload.records[0].source.text="tampered";await assert.rejects(P.read(bad),/digest/);
+ const previous=next.records[0];const review={state:"reviewed",note:"Test review",at:new Date(T).toISOString()};previous.review=review;
+ const failed=C.retry(next,[rows[0]],"Rate limited",300000,T+60000);assert.equal(failed.records[0].source.revision,1000);assert.equal(failed.records[0].review.state,"reviewed");assert.equal(failed.cooldownUntil,T+360000);
+ assert.equal(P.merge(next,failed).records.length,16);assert.equal(P.merge(next,failed).records[0].source.revision,1000);
+ assert.ok(P.search(next.records,"Guyanese Creole")[0].target.id==="human:gyn");
+ assert.equal(P.safeURL("javascript:alert(1)"),null);
+ const response={ok:true,status:200,text:async()=>JSON.stringify(fixture),headers:{get:()=>null}};
+ assert.equal((await C.fetchBatch(rows,{now:T,fetcher:async()=>response})).length,16);
+ await assert.rejects(C.fetchBatch(rows,{now:T,fetcher:async()=>({ok:false,status:429,headers:{get:()=>"900"}})}),e=>e.delay===900000);
+ await assert.rejects(C.fetchBatch(rows,{now:T,fetcher:async()=>({...response,text:async()=>JSON.stringify({error:{code:"maxlag"}})})}),/pause/);
+ fs.writeFileSync("/tmp/aiden-knowledge-test-pack.json",JSON.stringify(pack));console.log("PASS: 8,109 targets; 8 tracks/16 batch; fair scheduling; title redirects, missing/disambiguation rejection; source revisions; rate limits, preserved evidence, reviews, portable SHA-256 backups, merge and search.");
+})().catch(e=>{console.error(e);process.exitCode=1});
