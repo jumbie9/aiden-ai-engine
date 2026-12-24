@@ -1,60 +1,105 @@
 /* Unified conversation, with deterministic request normalization and contextual follow-ups. */
 const $=id=>document.getElementById(id),R=globalThis.AidenRequestRouter;
-let busy=false,noticeTimer,lastContext=null;
+let busy=false,noticeTimer,lastContext=null,activeCancel=null,stopRequested=false,activeQuestion="",lastReviewable=null;
 function notice(text){$("notice").textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").textContent="",6500)}
 async function api(){throw Error("This standalone edition has no server API.")}
 function refresh(){$("provider").textContent=window.AidenBrowserChat?.label()||"Local tools"}
-function bubble(who,text){document.querySelector(".welcome")?.remove();const b=document.createElement("div");b.className="bubble "+(who==="You"?"user":"assistant");const label=document.createElement("strong");label.textContent=who;b.append(label,document.createTextNode(text));$("messages").append(b);return b}
+function bubble(who,text){document.querySelector(".welcome")?.remove();const b=document.createElement("div");b.className="bubble "+(who==="You"?"user":"assistant");const label=document.createElement("strong");label.textContent=who;const body=document.createElement("div");body.className="message-body";body.textContent=text;b.messageBody=body;b.append(label,body);$("messages").append(b);return b}
+function stage(text,cancel=null){$("presence").textContent=text;activeCancel=cancel;const stop=$("stopGeneration");stop.hidden=!cancel;stop.disabled=!cancel||stopRequested}
+function editPrompt(text){if(busy)return;$("question").value=text;$("question").focus();notice("Edit the prompt, then send it as a new message. Earlier results are unchanged.")}
+function userBubble(text){const b=bubble("You",text);AidenMessageUI.userActions(b,text,editPrompt);return b}
+function beginStream(){const b=bubble("Aiden","");b.className+=" streaming";b.setAttribute("aria-busy","true");return b}
 function scroll(){$("messages").scrollTop=$("messages").scrollHeight}
 function speak(text){if(!$("speak").checked||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text.slice(0,3000)))}catch{}}
-function result(r){
- const b=bubble("Aiden",r.answer);
+function result(r,reuse=null,retry=null){
+ lastReviewable=(r.outcome!=="error"&&r.outcome!=="stopped"&&(r.tool==="chat"||r.tool==="knowledge"||r.correctionRecall)&&AidenCorrections.eligible(activeQuestion))?activeQuestion:null;
+ const b=reuse||bubble("Aiden",r.answer);b.className="bubble assistant";b.setAttribute("aria-busy","false");b.messageBody.textContent=r.answer;
+ if(r.tool==="chat"){b.messageBody.className="message-body formatted";AidenMessageUI.format(b.messageBody,r.answer)}
  if(r.sources)AidenKnowledge.attach(b,r.sources);if(r.dev)AidenDeveloper.attach(b,r.dev);
- if(r.images)r.images.forEach((x,i)=>AidenGallery.attach(b,x,i+1,false));
+ if(r.images)r.images.forEach((x,i)=>AidenGallery.attach(b,x,i+1,false));if(r.imageItem)AidenGallery.attach(b,r.imageItem);
  for(const a of r.artifacts||[]){if(a.kind==="browser_website"){AidenBrowserWorkspace.attach(b,a);const code=AidenBrowserWorkspace.html(a.spec);AidenDeveloper.draftButton(b,{language:"html",code});lastContext={kind:"website",spec:a.spec}}else if(a.kind==="browser_code"){AidenBrowserCode.attach(b,a);AidenDeveloper.draftButton(b,a);lastContext={kind:"code"}}}
  if(r.context)lastContext=r.context;
  else if(r.tool==="knowledge"&&(r.sources?.length||r.topic))lastContext={kind:"knowledge",sources:r.sources||[],topic:r.topic||r.sources?.[0]?.target.name};
  else if(r.tool==="developer")lastContext={kind:"developer"};
- if(r.tool){const label=document.createElement("small");label.className="tool-tag";label.textContent={knowledge:"Knowledge · saved sources",developer:"Developer · local workspace",gallery:"Device gallery",image:"Local image engine",memory:"Device memory",website:"Local website builder",code:"Local source drafting",chat:"Browser model · not independently verified",status:"Aiden · operational information"}[r.tool]||r.tool;b.append(label)}
- AidenHistory.record("Aiden",r.answer,r.sources||[]);speak(r.answer);return b
+ if(r.tool){const label=document.createElement("small");label.className="tool-tag";label.textContent={knowledge:"Knowledge · saved sources",developer:"Developer · local workspace",gallery:"Device gallery",image:"Local image engine",memory:"Device memory",website:"Local website builder",code:"Local source drafting",chat:r.sources?.length?"Browser model · supplied saved excerpts, not independently verified":"Browser model · not independently verified",status:"Aiden · operational information",self:"Measured operational self-model",calculation:"Local calculation"}[r.tool]||r.tool;b.append(label)}
+ AidenHistory.record("Aiden",r.answer,r.sources||[]);AidenSelfModel.record(r.tool||"status",r.outcome||"response");const correctQuestion=lastReviewable;AidenMessageUI.assistantActions(b,r.answer,{retry,rate:v=>AidenSelfModel.rate(v),correct:correctQuestion?()=>{if(busy)return;$("question").value="Teach me: "+correctQuestion+" => ";$("question").focus();notice("Add your corrected answer, then send. You will be asked to confirm memory storage.")}:null});if(r.outcome!=="stopped")speak(r.answer);return b
 }
 async function imageRoute(q,force){
  const neural=AidenVisionMini.request(q,force),explicitNeural=/\bneural\b/i.test(q)&&(/^(?:please )?(?:generate|create|render|make|produce|draw|paint|neural\s*:)/i.test(q)||force);
  const extracted=AidenBrowserImages.extract(q,force),isImage=extracted!==null||neural!==null&&neural!==undefined||explicitNeural;
- if(!isImage)return false;
+ if(!isImage)return false;stage("Generating a local image…");
  const procedural=/^(?:please )?(?:draw|sketch|paint)\b/i.test(q)||/\b(?:simple|cartoon) illustration\b/i.test(q);
  const spec=AidenVision2.parse(q)||((extracted!==null)?AidenVision2.parse(extracted):null);
  if(spec&&(!procedural||!AidenBrowserImages.scene(extracted||""))){
   const generated=await AidenVision2.generate(AidenVision2.parse(q)?q:extracted);const label="Vision 2 neural landscape · "+generated.nativeWidth+" × "+generated.nativeHeight+" native · seed "+generated.seed;
-  const b=result({answer:"Here is your locally generated neural landscape.",tool:"image",context:{kind:"image",prompt:q,spec:generated.spec}});AidenGallery.attach(b,AidenGallery.setLast(q,generated,label));return true;
+  result({answer:"Here is your locally generated neural landscape.",tool:"image",context:{kind:"image",prompt:q,spec:generated.spec},imageItem:AidenGallery.setLast(q,generated,label)});return true;
  }
  if(explicitNeural||neural!==null&&neural!==undefined){
-  if(neural){const g=await AidenVisionMini.generate(neural);const b=result({answer:"Here is your Vision Mini neural illustration.",tool:"image",context:{kind:"image",prompt:q}});AidenGallery.attach(b,AidenGallery.setLast(q,g,"Vision Mini · 96 × 64 native · seed "+g.seed));return true}
+  if(neural){const g=await AidenVisionMini.generate(neural);result({answer:"Here is your Vision Mini neural illustration.",tool:"image",context:{kind:"image",prompt:q},imageItem:AidenGallery.setLast(q,g,"Vision Mini · 96 × 64 native · seed "+g.seed)});return true}
   if(explicitNeural){result({answer:"Vision 2 supports tree, forest, mountains, sunset, lake, desert, ocean and city skyline, with day, dusk or night and clear/cloudy skies. Try a supported scene. It is not a general photorealistic model.",tool:"image"});return true}
  }
  const image=AidenBrowserImages.route(q,force,{available:false,provider:"none"});
- if(image?.mode==="browser_illustration"){const g={png:AidenBrowserImages.render(image.spec,image.prompt)};const b=result({answer:"Here is your locally drawn illustration.",tool:"image",context:{kind:"image",prompt:q}});AidenGallery.attach(b,AidenGallery.setLast(q,g,"Procedural illustration"));return true}
+ if(image?.mode==="browser_illustration"){const g={png:AidenBrowserImages.render(image.spec,image.prompt)};result({answer:"Here is your locally drawn illustration.",tool:"image",context:{kind:"image",prompt:q},imageItem:AidenGallery.setLast(q,g,"Procedural illustration")});return true}
  result({answer:image?.answer||"Describe a supported image scene, such as a cloudy city skyline at night.",tool:"image"});return true
 }
+async function chatReply(q,grounded=null){
+ const rows=grounded?grounded.rows.slice(0,AidenBrowserChat.referenceSlots()):[],refs=AidenGroundingCore.payload(rows,AidenBrowserChat.referenceSlots());
+ const review=rows.length?AidenEvidenceCore.compare(rows,grounded.topic):null;
+ stage(rows.length?"Generating a local reply with saved evidence…":"Generating a local reply…","model");let partial="",streamed=null;
+ try{
+  const r=await AidenBrowserChat.reply(q,delta=>{if(!streamed)streamed=beginStream();partial+=delta;streamed.messageBody.textContent=partial;scroll()},refs);
+  const text=r.stopped?(r.answer||partial||"")+(r.answer||partial?"\n\n[Generation stopped; partial reply.]":"Generation stopped before text was produced."):r.answer+(r.finish==="length"?"\n\n[Response reached the local generation limit. Ask me to elaborate on a specific point.]":"");
+  result({...r,answer:text,tool:"chat",outcome:r.stopped?"stopped":"response",...(rows.length?{sources:rows,topic:grounded.topic,context:review.context}: {})},streamed,()=>{if(busy)return;$("question").value=grounded?"Reason using saved knowledge: "+grounded.topic:q;send()});
+ }catch(e){
+  const stopped=e.name==="AbortError"||stopRequested;
+  const text=(partial?partial+"\n\n":"")+(stopped?"[Generation stopped; reply may be incomplete.]":(partial?"[Incomplete reply] ":"")+e.message);
+  if(review&&!stopped)result({...review,answer:text+"\n\nSaved evidence fallback (not a completed model answer):\n"+review.answer,outcome:"error"},streamed);
+  else result({answer:text,tool:"chat",outcome:stopped?"stopped":"error"},streamed,()=>{if(busy)return;$("question").value=q;send()});
+ }
+}
+async function groundedReply(g){
+ if(!g.rows.length||!AidenBrowserChat.ready()||g.question.length>800){result(AidenEvidenceCore.compare(g.rows,g.topic,Date.now(),"answer"));return}
+ await chatReply(g.question,g);
+}
 async function runTask(input,forceImage=false){
- const previous=lastContext,plan=forceImage?{text:input}:R.followup(input,previous);lastContext=null;
+ const previous=lastContext,previousReviewable=lastReviewable,plan=forceImage?{text:input}:R.followup(input,previous);lastContext=null;lastReviewable=null;activeQuestion=plan.text||input;stage("Selecting an available capability…");
  if(plan.action==="message"){result({answer:plan.answer,tool:"status"});return;}
  if(plan.action==="website"){result({answer:"I updated the local website’s appearance. Here is the "+plan.spec.theme+" theme.",artifacts:[{kind:"browser_website",spec:plan.spec}],tool:"website"});return;}
  if(plan.action==="sources"){result({answer:plan.heading||"Here are the references from my previous response.",sources:plan.rows,tool:"knowledge",context:previous});return;}
  if(plan.action==="digest"){result({answer:R.digest(plan.rows),sources:plan.rows,tool:"knowledge",context:previous});return;}
  const q=plan.text;
+ const combined=!forceImage&&q.match(/^research (.+?) (?:and then|and) (?:review|assess|compare) (?:the )?(?:sources|evidence|references)[.!?]*$/i);
+ if(combined){
+  stage("Retrieving requested public references…","knowledge");
+  const found=await AidenKnowledge.publicSearch(combined[1]);
+  if(!found.sources?.length||found.outcome||stopRequested){result(found);return}
+  stage("Checking the provenance and limitations of retrieved references…");
+  const reviewed=AidenEvidenceCore.compare(found.sources,found.topic||combined[1]);
+  result({...reviewed,answer:found.answer+"\n\n"+reviewed.answer});return
+ }
  if(forceImage){await imageRoute(q,true);return}
+ const goals=await AidenGoals.route(q);if(goals){result(goals);return}
+ const correction=await AidenCorrections.route(q,previousReviewable);if(correction){result(correction);return}
+ const adaptive=await AidenAdaptive.route(q);if(adaptive){result(adaptive);return}
+ const explicitGround=await AidenGrounding.select(q,previous,true);if(explicitGround){await groundedReply(explicitGround);return}
+ const evidence=await AidenEvidence.route(q,previous);if(evidence){result(evidence);return}
+ const self=await AidenSelfModel.route(q);if(self){result(self);return}
  const memory=AidenBrowserWorkspace.route(q);
  if(memory?.freshness==="browser_memory"){result({...memory,tool:"memory"});return}
+ const calculated=AidenReasoning.route(q);if(calculated){result(calculated);return}
+ const recalled=await AidenCorrections.recall(q);if(recalled){result(recalled);return}
  const gallery=await AidenGallery.route(q);if(gallery){result({...gallery,...(previous?.kind==="image"&&/^save|^keep/i.test(q)?{context:previous}:{})});return}
- const knowledge=await AidenKnowledge.route(q);if(knowledge){result(knowledge);return}
+ const research=/^(?:learn|study|research|find |look up |retrieve |search (?:the )?(?:web|internet|wikipedia)|search for|run (?:a |one )?(?:learning|study) round)/i.test(q);
+ const knowledge=(stage(research?"Retrieving or scheduling public references…":"Checking saved knowledge…",research?"knowledge":null),await AidenKnowledge.route(q));if(knowledge){result(knowledge);return}
+ stage("Checking programming and creation tools…");
  const developer=await AidenDeveloper.route(q);if(developer){result(developer);return}
  if(await imageRoute(q,false))return;
- if(/^(?:hello(?: aiden)?[, ]+introduce yourself|introduce yourself|what can you do|show (?:me )?your capabilities|what are your limitations|are you conscious)[?.!]*$/i.test(q)){
-  result({answer:/conscious/i.test(q)?"I am software, not a conscious being. I can report my measured learning records and approved source checkpoints, but those are not evidence of subjective experience.":"I'm Aiden Aether 5.1. I can select local tools in this chat, search public encyclopedia references, learn across subject tracks, create supported images and websites, remember device notes, draft code and test changes. My browser text model is optional. No paid inference API is required.",tool:"status"});return}
+ const lang=AidenBrowserCode.language(q,memory);if(lang&&AidenBrowserChat.ready())stage("Drafting source with the local text model…","model");
  const work=await AidenBrowserCode.route(q,memory)||memory;
  if(work){result({...work,tool:work.freshness==="browser_memory"?"memory":work.freshness==="browser_website"?"website":"code"});return}
- if(window.AidenBrowserChat.ready()){const r=await window.AidenBrowserChat.reply(q);result({...r,tool:"chat"});return}
+ const grounded=await AidenGrounding.select(q,previous);
+ if(grounded){await groundedReply(grounded);return}
+ if(window.AidenBrowserChat.ready()){await chatReply(q);return}
  // Offer a one-click research request without contacting a source until the user chooses it.
  const term=q.match(/^(?:what (?:is|are)|who (?:is|was)|tell me about|explain|how does)\s+(.+?)[?.!]*$/i)?.[1];
  let title=null;try{if(term)title=AidenPublicSearch.clean(term)}catch{}
@@ -62,22 +107,23 @@ async function runTask(input,forceImage=false){
  result({answer:"I can use built-in engines without a model. Ask me to research a public topic, learn across all subjects, generate a supported image or build a website. Load Browser AI for general conversation and custom source code.",tool:"status"})
 }
 async function send(forceImage=false){
- const q=$("question").value.trim();if(!q||busy)return;busy=true;$("send").disabled=$("image").disabled=$("newChat").disabled=true;$("presence").textContent="Working…";$("question").value="";bubble("You",q);AidenHistory.record("You",q);scroll();
+ const q=$("question").value.trim();if(!q||busy)return;busy=true;stopRequested=false;$("send").disabled=$("image").disabled=$("newChat").disabled=true;stage("Working…");$("question").value="";userBubble(q);AidenHistory.record("You",q);scroll();
  try{
   const tasks=forceImage?[q]:R.split(q);
   for(let i=0;i<tasks.length;i++){
    if(i>0&&/^run (?:the )?(?:code )?tests$/i.test(tasks[i])&&lastContext?.kind!=="developer"){result({answer:"Save the generated source to the programming draft and add appropriate test cases before testing that code.",tool:"status"});break}
    if(i>0&&/^save (?:it|this image|the image)$/i.test(tasks[i])&&lastContext?.kind!=="image"){result({answer:"No new image was successfully generated in this request; I won't save an older image by mistake.",tool:"status"});break}
-   $("presence").textContent=tasks.length>1?"Working on "+(i+1)+" of "+tasks.length+"…":"Working…";
-   await runTask(tasks[i],forceImage);
+   stage(tasks.length>1?"Working on "+(i+1)+" of "+tasks.length+"…":"Working…");
+   await runTask(tasks[i],forceImage);if(stopRequested)break;
   }
- }catch(e){lastContext=null;result({answer:e.message||"Could not complete this request.",tool:"status"})}
- finally{await AidenHistory.flush();busy=false;$("send").disabled=$("image").disabled=$("newChat").disabled=false;$("presence").textContent="Ready";scroll();$("question").focus();refresh()}
+ }catch(e){lastContext=null;const stopped=e.name==="AbortError"||stopRequested;result({answer:e.message||"Could not complete this request.",tool:"status",outcome:stopped?"stopped":"error"})}
+ finally{await AidenHistory.flush();await AidenSelfModel.flush();busy=false;$("send").disabled=$("image").disabled=$("newChat").disabled=false;stage("Ready");scroll();$("question").focus();refresh()}
 }
+$("stopGeneration").onclick=()=>{if(!busy||stopRequested)return;let ok=false;if(activeCancel==="model")ok=AidenBrowserChat.interrupt();else if(activeCancel==="knowledge")ok=AidenKnowledge.cancelCurrent();if(ok){stopRequested=true;stage("Stopping the active operation…");}else notice("No interruptible operation is currently active.")};
 $("chatForm").onsubmit=e=>{e.preventDefault();send()};$("image").onclick=()=>send(true);
 $("question").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();$("chatForm").requestSubmit()}};
 for(const button of document.querySelectorAll(".example"))button.onclick=()=>{$("question").value=button.dataset.prompt;$("question").focus()};
-$("newChat").onclick=async()=>{if(busy||!confirm("Start a new conversation? The current view and recent saved chat text will be cleared. Device notes, knowledge, gallery and developer checkpoints are kept."))return;busy=true;$("send").disabled=$("image").disabled=$("newChat").disabled=true;try{lastContext=null;$("messages").replaceChildren();if(window.speechSynthesis)speechSynthesis.cancel();await AidenHistory.clear();await window.AidenBrowserChat.reset();notice("New chat started. Saved knowledge, images, notes and projects remain.")}finally{busy=false;$("send").disabled=$("image").disabled=$("newChat").disabled=false;refresh()}};
+$("newChat").onclick=async()=>{if(busy||!confirm("Start a new conversation? The current view and recent saved chat text will be cleared. Device notes, knowledge, gallery, goals, corrections and developer checkpoints are kept."))return;busy=true;$("send").disabled=$("image").disabled=$("newChat").disabled=true;try{lastContext=null;lastReviewable=null;activeQuestion="";AidenAdaptive.clearProposal();$("messages").replaceChildren();if(window.speechSynthesis)speechSynthesis.cancel();await AidenHistory.clear();await window.AidenBrowserChat.reset();notice("New chat started. Saved knowledge, images, notes and projects remain.")}finally{busy=false;$("send").disabled=$("image").disabled=$("newChat").disabled=false;refresh()}};
 $("speak").onchange=()=>{if(!$("speak").checked&&window.speechSynthesis)speechSynthesis.cancel()};
-AidenHistory.init(entries=>{for(const e of entries){const b=bubble(e.who,e.text);if(e.sources.length){const list=document.createElement("div");list.className="restored-message-links";for(const s of e.sources){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.title;list.append(a)}b.append(list)}}notice("Recent chat text restored. Use saved knowledge, gallery or projects to retrieve earlier artifacts.");scroll()});
+AidenHistory.init(entries=>{for(const e of entries){const b=e.who==="You"?userBubble(e.text):bubble(e.who,e.text);if(e.who==="Aiden")AidenMessageUI.assistantActions(b,e.text);if(e.sources.length){const list=document.createElement("div");list.className="restored-message-links";for(const s of e.sources){const a=document.createElement("a");a.href=s.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=s.title;list.append(a)}b.append(list)}}notice("Recent chat text restored. Use saved knowledge, gallery or projects to retrieve earlier artifacts.");scroll()});
 refresh();

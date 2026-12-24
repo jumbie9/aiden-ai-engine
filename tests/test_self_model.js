@@ -1,0 +1,12 @@
+const assert=require("node:assert/strict"),S=require("../self_model.js");
+let m=S.blank();
+m=S.event(m,"chat","response","2026-12-24T00:00:00.000Z");m=S.event(m,"knowledge","error","2026-12-24T00:01:00.000Z");m=S.event(m,"chat","stopped","2026-12-24T00:02:00.000Z");m=S.feedback(m,true);m=S.feedback(m,false);
+assert.equal(m.counts.chat,2);assert.equal(m.response,1);assert.equal(m.error,1);assert.equal(m.stopped,1);assert.equal(m.useful,1);assert.equal(m.needsWork,1);assert.equal(m.last.outcome,"stopped");
+assert.throws(()=>S.event(m,"unknown","response"));assert.throws(()=>S.validate({...m,response:-1}));assert.throws(()=>S.validate({...m,last:{tool:"chat",outcome:"imagined",at:"2026-12-24"}}));
+const state={metrics:m,knowledge:{references:8,rounds:1,tracks:[{name:"Human languages",retrieved:1,total:7981},{name:"Math",retrieved:4,total:45}]},developer:{checkpoints:1,changed:2},model:null};
+assert.match(S.goals(state)[0],/Human languages \(1\/7981\)/);assert.match(S.goals(state)[1],/2 changed/);assert.match(S.goals(state)[2],/local text model/);
+const read=S.measurement(state);const newState={...state,knowledge:{...state.knowledge,references:16,rounds:2},developer:{...state.developer,checkpoints:2}};
+assert.match(S.difference(read,S.measurement(newState)),/saved references: \+8; learning rounds: \+1; developer checkpoints: \+1/);
+assert.match(S.difference(null,read),/first saved reflection baseline/);
+assert.ok(!JSON.stringify(m).includes("question"));
+console.log("PASS: measured operational counters, explicit feedback, valid reflection baselines and deltas, lowest-coverage goal selection; no message content in operational metrics.");

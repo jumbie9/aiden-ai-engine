@@ -21,8 +21,38 @@
  async function restoreVersion(index){const base=await load(),h=base.state.history;if(h.length<2)return ans("No earlier checkpoint is available.");const v=index===undefined?h[1]:h[index-1];if(!v||v.id===base.state.head)return ans("Choose an earlier checkpoint number from version history.");if(!confirm("Restore "+v.label+"? This replaces the draft and records a new checkpoint."))return ans("Restore cancelled.");await change(base,C.rollback(base.state,v.id));return ans("Restored "+v.label+". Recent later versions are still retained.",{history:current.state.history})}
  async function newProject(){const base=await load();if(!confirm("Start a blank programming project? Current draft is replaced; recent approved checkpoints remain in history."))return ans("New project cancelled.");await change(base,C.blank(base.state));return ans("Blank project created. Ask me to create a calculator, Python Hello World, or JavaScript temperature converter project.")}
  async function exportCode(draft){const base=await load(),v=C.head(base.state),p=draft?base.state.draft:v.project;const status=draft?"unreviewed":v.kind;if(!confirm("Export "+status+" source? Review before publishing or executing."))return ans("Export cancelled.");const entries=p.files.map(x=>({name:x.path,text:x.text}));entries.push({name:"aiden-tests.json",text:JSON.stringify(p.tests,null,2)},{name:"aiden-project-manifest.json",text:JSON.stringify({schema:"aiden-source-v1",status,created:new Date().toISOString(),digest:await C.hash(p)},null,2)});S.download(Z.zip(entries),"aiden-"+status+"-source.zip");return ans("Source ZIP exported. Extract it before uploading to GitHub. No commit was made.")}
+ async function addChatTest(spec){
+  // Pipe-separated fields use JSON values, never evaluate input.
+  const parts=spec.split("|").map(x=>x.trim());if(parts.length!==4)return ans('Use: Add test: calculator.js | add | [2,3] | 5');
+  let args,expected;try{args=JSON.parse(parts[2]);expected=JSON.parse(parts[3])}catch{return ans("Arguments and expected result must be JSON literals. Strings need double quotes.");}
+  const test={id:"chat-"+crypto.randomUUID().replaceAll("-",""),file:parts[0],fn:parts[1],args,expected};C.tests([test]);
+  const base=await load();if(!base.state.draft.files.some(f=>f.path===test.file))return ans("No draft file named "+test.file+". Import or create the file first.");
+  const tests=C.suite(C.suite(C.head(base.state).project.tests,base.state.draft.tests),[test]);
+  await change(base,{...base.state,draft:{...base.state.draft,tests}});
+  return ans("Added behavior test "+test.id+" for "+test.file+" / "+test.fn+". Approved tests are unchanged. Ask “Run code tests” to execute the checked subset.");
+ }
+ async function proposeFile(path,task){
+  const base=await load(),s=base.state,file=s.draft.files.find(f=>f.path===path);
+  if(!file||!C.validPath(path)||! /\.m?js$/i.test(path))return ans("Choose an existing JavaScript draft file. Import it in settings or ask to show project files.");
+  if(!root.AidenBrowserChat?.ready())return ans("Load Browser AI to propose a custom file improvement. The built-in calculator improvement rules do not require a model.");
+  const tests=C.suite(C.head(s).project.tests,s.draft.tests);if(!tests.some(t=>t.file===path))return ans("Add at least one behavior test for "+path+" before proposing a model-generated change. Use Add test: file.js | functionName | [arguments] | expected");
+  const prompt="Revise this complete JavaScript file. Preserve existing functions and tested behavior. Use only simple named functions, scalar values, math and if/else; no host APIs. Return one complete fenced file.\nRequested change: "+task+"\nExisting source:\n"+file.text;
+  if(prompt.length>800)return ans("This file and request exceed the local model's 800-character input budget. Use a smaller source module or the local Developer Engine.");
+  if(typeof stage==="function")stage("Drafting a candidate source file locally…","model");
+  const generated=await root.AidenBrowserChat.generateCode(prompt,"javascript"),code=root.AidenBrowserCode.extract(generated.answer);
+  if(typeof stage==="function")stage("Checking candidate against protected tests…");
+  if(!code||generated.finish!=="stop")return ans("The model did not return a complete normally finished source block; the draft was not changed.");
+  try{root.AidenSafeJS.parse(code)}catch(e){return ans("Candidate is outside the restricted JavaScript grammar: "+e.message+". Draft unchanged.");}
+  const next={...s,draft:C.updateFile(s.draft,path,code)},report=await C.proposal(next);
+  if(report.invalid||report.failed||!report.canTested)return ans("Candidate did not pass the test gate or introduced no approvable change. Existing draft unchanged. "+report.result.filter(t=>t.passed).length+"/"+report.result.length+" tests passed.",{report});
+  if(!confirm("Stage the model-proposed "+path+" after "+report.result.length+" passing behavior tests? This is a draft only; approved source remains unchanged. Review the diff before approving."))return ans("Candidate passed the test gate, but was not staged.",{report});
+  await change(base,next);
+  return run();
+ }
  async function route(q){
   const text=q.trim().replace(/[.!?]+$/,"");let m;
+  if((m=q.trim().match(/^add (?:a )?(?:behavior |code )?test\s*:\s*([\s\S]+)$/i)))return addChatTest(m[1]);
+  if((m=q.trim().match(/^(?:propose (?:an )?improvement to|improve file|revise file)\s+([-a-z0-9_./]+)\s*:\s*([\s\S]+)$/i)))return proposeFile(m[1],m[2]);
   // Useful small source tasks do not need a text model.
   if(/^(?:write|create|generate|make) (?:me )?(?:a |an )?(?:simple |basic )?python (?:program|script|code)(?: that| to)? (?:adds? (?:two|2) numbers|sum (?:two|2) numbers)$/i.test(text)){const code="def add(a, b):\n    return a + b\n\nprint(add(2, 3))\n";return {answer:"I created a small Python addition program locally. It is source only; GitHub Pages does not execute Python.",tool:"code",artifacts:[{kind:"browser_code",language:"python",code,local:true}]}}
   if(/^(?:write|create|generate|make) (?:me )?(?:a |an )?(?:simple |basic )?python hello world (?:program|script|code)$/i.test(text)){return {answer:"I created Python Hello World source locally. No Python execution was performed.",tool:"code",artifacts:[{kind:"browser_code",language:"python",code:'print("Hello World!")\n',local:true}]}}
@@ -58,5 +88,5 @@
  $("sourceImport").onchange=async e=>{const fs=[...e.target.files];e.target.value="";if(!fs.length||!ready)return;try{if(fs.length>C.MAX_FILES)throw Error("At most 40 source files.");const base=await load();let p=base.state.draft;if(!confirm("Import selected text source files as drafts? Existing approved files remain unchanged."))return;for(const f of fs){if(f.size>C.MAX_FILE||!C.validPath(f.name))throw Error("Unsupported or oversized source file: "+f.name);p=C.updateFile(p,f.name,await f.text())}await change(base,{...base.state,draft:p});notice("Source imported into draft. Ask to show project files.")}catch(e){notice(e.message)}};
  $("testImport").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f||!ready)return;try{if(f.size>128*1024)throw Error("Test JSON too large.");const r=await addTests(JSON.parse(await f.text()));notice(r.answer)}catch(e){notice(e.message)}};
  (async()=>{try{current=await db.read();if(current.version===0)current=await db.update(v=>v.version?v:{version:1,state:v.state});ready=true}catch(e){error=e.message}show()})();
- root.AidenDeveloper={route,attach,draftButton,saveSource,addTests,ready:()=>ready,read:()=>current.state};
+ root.AidenDeveloper={route,attach,draftButton,saveSource,addTests,stats:async()=>{const base=await load(),s=base.state;return {files:s.draft.files.length,tests:s.draft.tests.length,checkpoints:s.history.length,changed:C.diff(C.head(s).project,s.draft).length,lastTests:last?{passed:last.result.filter(x=>x.passed).length,total:last.result.length,failed:last.failed,invalid:last.invalid}:null}},ready:()=>ready,read:()=>current.state};
 })(globalThis);

@@ -1,4 +1,4 @@
-# Aiden Aether 5.1 — Unified Intelligence
+# Aiden Aether 5.4 — Reflective Intelligence
 One browser-based chat for Aiden's local AI, Image, Knowledge and Developer engines, without requiring new websites or paid inference APIs.
 
 ## Upgrade your EXISTING GitHub Pages chat
@@ -6,12 +6,106 @@ One browser-based chat for Aiden's local AI, Image, Knowledge and Developer engi
 1. Back up your existing repository if desired. Keep the Image Hub, Knowledge Hub, Developer Engine and Render projects; do not delete or recreate them.
 2. Extract this ZIP. In **jumbie9/aiden-ai-engine** on GitHub, open **Add file → Upload files**. Upload the extracted contents to the root of `main`, including the new JS files, curriculum, model manifests, model weight files, HTML and CSS. Do not upload the ZIP itself or a wrapping directory. Each model weight file is under 7 MB.
 3. Commit the update. Leave existing GitHub Pages settings unchanged (main, / root).
-4. Wait for Pages to deploy, then open https://jumbie9.github.io/aiden-ai-engine/ and hard refresh. The browser title and header must show **Aiden Aether 5.1 — Unified Intelligence**.
+4. Wait for Pages to deploy, then open https://jumbie9.github.io/aiden-ai-engine/ and hard refresh. The browser title and header must show **Aiden Aether 5.4 — Reflective Intelligence**.
 5. The new app retains the old 4.25 device memory and chat knowledge storage at the same Pages path. Previous hub workspaces are separate databases; export their backups once and use **Engines, memory & backups** on the main page to import them. Developer backup import replaces the main chat's developer workspace only; export its current backup before replacing it. Knowledge import merges records.
 
 This is the standalone GitHub Pages version, not an update to the Python server running on Render. There are no changes to any live repositories in this package. GitHub Pages hosts source and weights; your browser performs the computation. No paid inference API key is needed to use the built-in tools.
 
-## What is new in 5.1
+## What's new in 5.4 — Reflective Intelligence
+
+Everything still operates in the main chat. There are no new repositories, hosted APIs, paid inference requirements or suggestions sidebar. Existing browser databases for knowledge, policy, notes, history, developer checkpoints and images are unchanged. The new goal ledger and correction memory use separate device-local databases.
+
+| Ask Aiden | What actually happens |
+|---|---|
+| Set goal: learn 5 more science references | Record current science coverage as the baseline and a measurable additional-reference target |
+| Set goal: learn 10 more references across all subjects | Create an all-track coverage goal |
+| Show goal progress | Evaluate saved targets against the current library |
+| Run next goal step | Confirm one grouped all-subject learning round and evaluate actual progress afterward |
+| Cancel goal 1 | Cancel a saved goal without deleting knowledge |
+| Run knowledge assessment | Sample up to one most recently retrieved public reference per track; check metadata and actual title lookup |
+| Show assessment history | Retrieve saved assessment counts |
+| Correction: [corrected answer] | After a factual reply, ask permission to save your correction on this device |
+| Teach me: What is my project name? => Aiden Aether | Save an explicit question/answer correction |
+| Show corrections | Show saved, user-provided corrections with IDs |
+| Forget correction 1 | Delete a correction |
+| Reason using saved knowledge: What is Guyanese Creole? | Retrieve relevant local excerpts; if Browser AI is loaded, supply bounded excerpts to the local model; otherwise give an extractive response |
+| Explain it in simpler terms | After a source-backed answer, reuse the available source context |
+| Calculate 2 + 3 * 4 | Run a local numeric expression through the restricted interpreter |
+| What is 15% of 80? | Calculate a percentage without a text model |
+| Add test: calculator.js \| add \| [2,3] \| 5 | Add a behavior test to the draft, with JSON arguments and expected value |
+| Propose improvement to calculator.js: simplify the implementation | With Browser AI loaded and a small tested JavaScript file, generate a candidate source file, check protected/current tests, and offer to stage a passing candidate |
+| Approve tested checkpoint | Confirm approval of the exact checked draft, not live deployment |
+
+### Goals, assessment and corrections
+
+Goals track net counts of indexed public target records, not mastery and not unique independent sources. A goal is evaluated against current counts; if references are later removed or replaced, progress can change. Goal creation does not start research. Running a goal step uses the same all-subject scheduler, consent and cooldown as 5.3. It does not promise a particular track's target will be due or retrieved. Continuous learning still follows the active tested budget rather than a separate unbounded process. Assessment results describe metadata and retrieval only, not correctness of claims or language fluency. A zero-sample run is explicitly not a passing result.
+
+Explicit user corrections are stored only after a confirmation and matched to the same normalized question (case, repeated whitespace, terminal punctuation). No automatic generalization, retraining, public-source edits, executing instructions, or uploading correction data occurs. The host's deterministic tools and explicit device notes take precedence. Corrections are labelled as user-provided and unverified. Use the **Correct** message action on an eligible factual response to prefill a Teach me command. The single-message input limit remains 800 characters. Other conversation history, if enabled, can separately contain your correction command or recalled text. Clear those separately if needed. Corrections and goal summaries are unencrypted and are not included in the existing knowledge/developer backups. Settings contains separate clear controls; New Chat retains saved goals, assessments and corrections.
+
+### Evidence-grounded conversation and local reasoning
+
+Clear exact-title questions retain the prior offline knowledge route. Otherwise strong title-token matches can provide saved public/starter references for natural factual questions. The explicit “Reason using saved knowledge:” route is available even without a model. With Browser AI loaded, Compact supplies at most one short excerpt, Balanced at most two. Private notes are excluded from this reference selection; the sourced call does not include the optional general device-note prompt. The source snippets are quoted as untrusted data in the user message and never executed or treated as tool commands. The worker uses a restricted input/output budget. The host attaches only the references actually supplied; a local model can still misstate them. If it fails, the host can show a clearly marked extractive fallback. The grounded generation does not send earlier chat pairs for that particular call, preserving its small context budget; ordinary model chat still keeps bounded complete recent pairs. No network retrieval is triggered by grounding.
+
+The arithmetic tool evaluates only a short numeric expression using parentheses, addition, subtraction, multiplication and division, plus an explicit “percent of” pattern. It uses decimal floating-point arithmetic; it rejects nonfinite results and arbitrary source execution.
+
+### Model-assisted developer improvements
+
+The new file-change command accepts an existing small JavaScript draft with at least one behavior test, the requested change and the full source (800-character total generation prompt budget). The selected browser model must return one normally finished fenced source file. Aiden checks the candidate against its restricted JavaScript parser and the protected baseline/current test suite, rejects failing candidates without changing the existing draft, and asks before staging a passing candidate. You still review the diff and explicitly approve the checkpoint. Tests can be added directly in chat with JSON array arguments and a JSON scalar expected result; pipe delimiters must not appear inside the values. This is not an unrestricted self-rewriting runtime, integration testing, or automatic GitHub deployment. Tests verify only the cases and grammar covered; model-generated code can still be wrong.
+
+## What's new in 5.3 — Adaptive Intelligence
+
+The main conversation remains the only interface needed. Existing knowledge, memory, gallery, project drafts, self-model, optional chat history, streamed replies and stop control still use the same storage and tools. No new hosted service or repository is needed.
+
+| Ask Aiden | What actually happens |
+|---|---|
+| Plan your next learning round | Preview the next eligible titles, cooldown, active batch limit and stages; no retrieval |
+| Show your learning priorities | Rank all eight tracks by retrieved coverage; tie order rotates between rounds |
+| Audit your knowledge | Inspect duplicate article identities, source type, age, retained failed refreshes and user review labels; exclude private notes |
+| Compare sources for Guyanese Creole | Inspect saved matches and quote short extracts with provenance and uncertainty; no network request |
+| Answer using your knowledge about Guyanese Creole | Give extractive evidence-based information from matching saved references |
+| Research elephants and review sources | Confirm a public search, retrieve references, then assess their provenance and limitations |
+| How confident are you? | After an evidence review, explain measured evidence limitations instead of inventing a confidence percentage |
+| Improve yourself / Improve your own code | Generate a bounded learning-budget source program based on actual retrieval records, execute baseline and candidate tests, and prepare a proposal |
+| Approve learning upgrade | Confirm and activate the exact tested learning policy for future undirected rounds |
+| Show learning policy | Show active policy source, revision, budget and retained history |
+| Rollback learning upgrade | Confirm restoration of the previous tested policy |
+
+### Adaptive learning policy
+The default scheduler still selects one target per due track, up to eight. Aiden can generate a restricted JavaScript policy function that gives two slots to the two or four lowest-coverage eligible tracks, for a maximum of ten or twelve references in a single grouped request. The policy keeps one slot per eligible track before adding any extras; no track receives more than two. Ties rotate by round. It respects existing due dates, cooldown and failure backoff; the directed single-topic grouped round is unchanged.
+
+Aiden recommends a small pilot when fewer than eight targets have been attempted, a larger batch when the current missing/retry record share is below 35%, or a smaller baseline when that share is 35% or higher. These are heuristics over current retrieval records, not a statistical proof of learning quality or network health. The tests cover policy bounds, fairness and due-date behavior on synthetic targets. Source generation is rule-based and execution uses the existing restricted interpreter, not eval or arbitrary host execution. Only an explicitly approved, exactly tested policy revision can change the real scheduler. Approval rechecks the recommendation and version; the previous policy is retained locally. Rollback creates a new revision. An unapproved candidate is held in the current tab only and cleared by New Chat. The policy store is separate, local and unencrypted; the pre-existing knowledge/developer backups do not include it. It can be restored to its default via rollback if the baseline is retained, or recreated by proposing again.
+
+The evidence checks use saved metadata and short extracts only. Wikipedia articles, even different ones, do not independently corroborate each other. A source marked as user-reviewed is not certified true. The seven-day age flag concerns retrieval age, not factual accuracy or publication age. No source text is executed or used to trigger tools. These features demonstrate operational planning, review and controlled self-improvement, not subjective consciousness or general autonomous application rewriting. The optional Qwen model is still small and its weights are unchanged.
+
+## What's new in 5.2
+
+Aiden keeps its own distinct interface while adding familiar conversational behavior. The old left suggestions sidebar is removed from the HTML; all engines remain available from the single main chat.
+
+### Conversation
+- Browser text replies use WebLLM's streamed completion protocol. When the optional model is loaded, the assistant bubble receives actual generated deltas. Output limits are 320 tokens for Compact and 640 for Balanced; recent complete conversation pairs are retained within a conservative size budget. Token counts and quality depend on the model and hardware. These models are not equivalent to a much larger hosted assistant.
+- **Stop** interrupts an active streamed chat response. It also attempts to stop a pending public research request. If the worker does not acknowledge interruption, the browser model is stopped and must be reloaded. Code drafting uses non-streamed generation; stopping it unloads the worker. Finished synchronous local image generation cannot be undone with Stop.
+- Model output supports basic safe text formatting (headings, lists, bold, inline and fenced code). No generated HTML is injected into the chat. Copy appears on messages; Edit & resend puts the old prompt in the composer; Ask again reruns a text-model question as a new turn rather than overwriting history. Clipboard access depends on browser policy.
+- **Useful / Needs work** records an explicit rating once per displayed new response. This is aggregate operational feedback only; it does not perform model training.
+- The status line identifies the actual active task. It is not a hidden reasoning trace, simulated thoughts, or a claim of subjective awareness.
+
+### Operational self-model
+The engine reads existing device knowledge, study target coverage, background learning state, developer checkpoint/test state, gallery count, enabled memory notes, and model readiness. A small separate IndexedDB store records only operation types, response/error/stopped counts, feedback counts, timestamps and a reflection baseline; it does not record prompt or answer text. Responses count delivered replies, including explanatory or unsuccessful tool messages, not correctness. Explicitly reported errors and stops are tracked separately. Other background operations have their own knowledge counts; the self-model's response counters are for chat outcomes.
+
+Try:
+- **Are you conscious?** — an honest distinction between measurable self-monitoring and subjective experience.
+- **Show your self-model** — measured current state.
+- **What are your goals?** — practical next goals derived from the lowest reference coverage and draft changes.
+- **Reflect on your progress** — saves a measured baseline; a later reflection compares counts, including reference and checkpoint deltas.
+- **Run a self-check** — actual bounded calculator execution, image prompt parsing and public search request construction, plus measured workspace status.
+- **How are you feeling?** — reports operational status without claiming genuine feelings.
+
+Operational metrics are local and unencrypted. In **Engines, memory & backups**, use **Reset operational metrics** to clear counts and the reflection baseline, leaving other saved data alone. New Chat resets the text model's conversation context; it does not delete the knowledge library, operational metrics, project history or image gallery. Nothing in this release demonstrates consciousness, retrains model weights, or autonomously deploys self-written code.
+
+The implementation uses WebLLM's documented streaming completion API:
+- https://webllm.mlc.ai/docs/user/basic_usage.html
+- https://webllm.mlc.ai/docs/user/api_reference.html
+
+## What was added in 5.1
 
 - Natural requests: common command misspellings and polite prefixes are recognized without requiring a text model.
 - Contextual follow-ups: after a Vision 2 image, ask "make it at night", "make it cloudy", "make it a forest", "another one", or "save it"; after a local website, ask "make it dark". Follow-ups refer to the last compatible successful task in the current tab.
@@ -39,7 +133,7 @@ The search implementation uses the documented MediaWiki Action API search genera
 | What have you learned independently? | Actual saved counts and available reference excerpts, not invented learning |
 | What have you learned about Guyanese Patwa? | Saved matching reference excerpt and source link, if retrieved |
 | Learn across all subjects | One fair due-target batch, subject to source cooldown |
-| Start learning | Continuous rounds while this tab is visible; one due target per eligible track, up to eight, no faster than every two minutes |
+| Start learning | Continuous rounds while this tab is visible; up to eight by default, up to twelve after policy approval, no faster than every two minutes |
 | Stop learning | Stop auto rounds and cancel pending request |
 | Research photosynthesis | Explicit full-text Wikipedia search, up to four relevant matches, stored with revision links; subject to cooldown |
 | Show me the second source | Display source number two from the last retrieved set |
@@ -87,6 +181,8 @@ Device notes, references, developer checkpoints, and saved PNGs persist in the b
 
 Run these with Node.js 18+ (only bundled source and weights, no dependencies):
 ```sh
+node tests/test_self_model.js
+node tests/test_worker_stream.js
 node tests/test_search_router.js
 node tests/test_knowledge.js
 node tests/test_developer.js
@@ -94,4 +190,4 @@ node tests/test_vision_mini.js
 node tests/test_vision2.js
 node tests/test_unified_ui.js
 ```
-The integrated test uses a simulated DOM/IndexedDB, synthetic Wikipedia responses and a mock Qwen worker, with real core logic and real Vision 2 pixel inference. It does not contact real Wikipedia or run the text model. A separate real-browser test is provided in `tests/test_browser.py` for a computer with Python Playwright and installed Chromium (set AIDEN_CHROMIUM_PATH if using a system executable). The Chromium executable was unavailable in the current development environment (also missing during the 5.0 browser test). The browser acceptance test is supplied but not run successfully. The live GitHub deployment, real public-source fetches, optional WebGPU text inference, and browser visual rendering remain to be tested. See TEST_RESULTS.md.
+The integrated test uses a simulated DOM/IndexedDB, synthetic Wikipedia responses and a mock Qwen worker, with real core logic and real Vision 2 pixel inference. The worker-protocol test uses the actual worker code and a synthetic WebLLM engine to exercise streamed deltas, interruption, resumed replies and context reset. It does not contact real Wikipedia or run the text model. A separate real-browser test is provided in `tests/test_browser.py` for a computer with Python Playwright and installed Chromium (set AIDEN_CHROMIUM_PATH if using a system executable). The Chromium executable was unavailable in the current development environment (also missing during the 5.0 browser test). The browser acceptance test is supplied but not run successfully. The live GitHub deployment, real public-source fetches, optional WebGPU text inference, and browser visual rendering remain to be tested. See TEST_RESULTS.md.

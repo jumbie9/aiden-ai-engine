@@ -1,8 +1,17 @@
-# Aiden Aether 5.1 verification
-- PASS: static JavaScript syntax checks.
-- PASS: natural request normalization, bounded two-step request splitting, contextual image/website changes, source selection and extractive digest, ambiguous-reference checks.
-- PASS: full-text MediaWiki request construction; up to four result pages; public query checks; reference ordering and revision link validation; disambiguation rejection; source cooldown/rate-limit backoff. Responses were synthetic fixtures, not a live research test.
-- PASS: unified simulated DOM/IndexedDB workflow: directed and continuous eight-track learning; broad search fixture; no automatic public search for ordinary queries; source selection; local HTML and Python; actual Vision 2 numeric inference with simulated canvas; image revisions, successful image-save compound request, failed generation does not save older image; memory; programming approval and rollback; compatible backups; recent-chat opt-in/restore and New Chat reset; mocked model reply/draft.
-- PASS: existing 8,109-target curriculum scheduler, protected regression tests, stale/failed proposal rejection, backup and ZIP integrity checks.
-- PASS: all eight Vision 2 models and four Vision Mini models decoded, SHA-256 verified and actual pixel inference tested.
-- NOT VERIFIED: actual WebGPU/Qwen inference or downloads, live Wikipedia API and GitHub Pages deployment, real browser persistence/visual layout, and speech output. Browser acceptance script is supplied; working Chromium binary unavailable in this development environment.
+# Aiden Aether 5.4 verification
+- PASS: JavaScript static syntax checks.
+- PASS: goal ledger schema, real progress after grouped mock retrieval, cancellation, persisted reload, retrieval-assessment metadata/title check and persisted counts.
+- PASS: explicitly confirmed exact-question correction memory, UI correction action, recall, deletion, persistence and no implicit network research.
+- PASS: relevance-filtered local evidence, private-note exclusion, reference bounding, actual worker protocol with mocked text model, source context follow-up, no source-excerpt history injection, extractive no-model response.
+- PASS: real restricted-interpreter arithmetic, percent calculations, precedence, rejection of nonfinite/unsafe expressions.
+- PASS: in-chat behavior test creation, model-proposed JavaScript candidate (mocked model), actual regression gate, failing candidate leaves previous draft unchanged, passing draft staged and checkpoint approved.
+- PASS: adaptive policy program executed with the restricted interpreter against actual scheduler logic; 8/10/12-target budgets, all due tracks, no duplicates, cooldown-eligible targets, candidate tests, invalid source rejection, stale-revision conflict and rollback.
+- PASS: integrated main-chat learning preview, actual approved budget used in grouped mocked retrieval, persistent activation after reload, rollback, combined public search and evidence review, offline quality audit and comparison, explicit provenance and uncertainty.
+- PASS: duplicate article identity, retrieval age and failed-refresh detection, user-review labels, private note exclusion.
+- PASS: operational counter schema, actual measurement-derived goals, explicit reflection baselines/deltas, aggregate feedback, and no prompt/answer content in the operational metrics schema.
+- PASS: actual inference worker message handling with a mocked WebLLM SDK: streamed deltas, interruption, model remains loaded in the mock, successful subsequent reply, stopped turn excluded from context, reset and bounded output.
+- PASS: simulated unified browser workflow with real engine logic: live-state self-model, goal and diagnostic responses, measured comparison across checkpoints, feedback/persistence, streaming UI and stop/resume (mock inference), local image pixel calculation, image and website follow-ups, local code tests, checkpoint/rollback, knowledge import/export, learned-source follow-ups, recent conversation persistence and new-chat reset.
+- PASS: public search query construction/validation, source ordering, rate-limit backoff, safe source links, all eight learning tracks and 8,109 curriculum targets, protected regression tests, backups, ZIP validation.
+- PASS: all eight Vision 2 models and four Vision Mini models decoded, verified and actual pixel inference tested.
+- NOT VERIFIED: real browser/WebGPU/Qwen generation, actual model interrupt behavior or downloads, live GitHub Pages deployment or live Wikipedia responses, browser layout/voice/clipboard behavior. The Chromium launcher exists but its executable is unavailable, so visual browser testing is pending. The supplied tests use simulated DOM and IndexedDB, not an actual browser. No live repository was changed.
+- Operational self-model measurements and feedback are not proof of subjective consciousness, reasoning accuracy or model training.

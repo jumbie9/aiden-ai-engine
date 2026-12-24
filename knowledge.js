@@ -16,7 +16,7 @@
  }
  function update(){const n=data.records.filter(r=>r.source).length,el=$("knowledgeStatus");if(el)el.textContent=initialError||(!ready?status:fmt(n)+" references · "+fmt(data.rounds)+" rounds · "+(working?"retrieving":auto?"learning enabled":"paused")+(status?" · "+status:""));const sw=$("learningToggle");if(sw){sw.disabled=!ready;sw.textContent=auto?"Pause learning":"Start learning"}for(const id of ["knowledgeImport","knowledgeExport"])if($(id))$(id).disabled=!ready||working}
  async function ensure(){if(!ready)throw Error(initialError||"Knowledge is opening. Try again shortly.");data=await db.read()}
- function consent(){return confirm("Retrieve public reference titles from Wikipedia? Only public topics should be sent. No AI provider will be contacted.")}
+ function consent(){return confirm("Retrieve public reference titles from Wikipedia? A grouped round uses up to eight due targets by default, or up to twelve under an approved adaptive policy. Only public topics should be sent. No AI provider will be contacted.")}
  async function indexStarters(){await ensure();const r=await fetch("./starters.json",{cache:"no-cache"});if(!r.ok)throw Error("Starter references unavailable.");const pack=await r.json();if(pack.schema!=="aiden-starter-v1"||!Array.isArray(pack.items)||pack.items.length!==8)throw Error("Invalid starter pack.");
   data=await db.update(s=>{const map=new Map(s.records.map(r=>[r.target.id,r]));for(const item of pack.items){const t=curriculum.targets.find(t=>t.id===item.id);if(!t||map.get(t.id)?.source)continue;map.set(t.id,{target:t,state:"starter",attempts:0,nextDue:0,updated:stamp(),detail:"Offline educational reference.",source:{kind:"starter",title:t.name,publisher:"Aiden starter pack",license:"Original educational reference",text:item.text,fetchedAt:stamp()}})}return {...s,records:[...map.values()]}});return answer("Offline starter library indexed. No network research was performed. "+data.records.filter(r=>r.source?.kind==="starter").length+" starter references are available.")
  }
@@ -26,6 +26,7 @@
   function currentWait(){return Math.ceil(Math.max(0,data.cooldownUntil-Date.now())/1000)}
   try{
    await ensure();
+   const extras=!term&&root.AidenAdaptive?await root.AidenAdaptive.budget():0;
    if(term)requested=resolveTarget(term,data);
    data=await db.update(s=>{
     if(requested){
@@ -37,7 +38,7 @@
     }
     // Reserve a shared minimum cooldown before issuing any request.
     if(s.cooldownUntil>Date.now())return s;
-    rows=directedOnly?(requested?[requested]:[]):C.choose(curriculum,s,1);
+    rows=directedOnly?(requested?[requested]:[]):extras&&root.AidenAdaptiveCore?root.AidenAdaptiveCore.choose(curriculum,s,extras):C.choose(curriculum,s,1);
     if(requested&&!directedOnly&&!rows.some(t=>t.id===requested.id)){rows=rows.filter(t=>t.track!==requested.track);rows.push(requested)}
     if(!rows.length)return s;
     reserved=true;return {...s,cooldownUntil:Date.now()+C.MIN};
@@ -55,7 +56,7 @@
     const detail=timedOut?"Public reference request timed out.":e instanceof C.SourceError?e.message:e instanceof TypeError?"Public source could not be reached (network or browser policy).":e.message;
     try{data=await db.update(s=>C.retry(s,rows,detail,e.delay||5*C.MIN))}catch{}status=detail;auto=false;
    }else status=signal.aborted?"Learning paused; incomplete response not saved.":e.message;
-   return answer(status);
+   return {...answer(status),outcome:signal.aborted&&!timedOut?"stopped":"error"};
   }finally{clearTimeout(timer);controller=null;working=false;next=Math.max(Date.now()+120000,data.cooldownUntil);update()}
  }
  async function publicSearch(term){
@@ -93,10 +94,10 @@
     status=timedOut?"Public search timed out.":e instanceof C.SourceError?e.message:e instanceof TypeError?"Public search could not be reached (network or browser policy).":e.message;
     try{data=await db.update(s=>({...s,cooldownUntil:Math.max(s.cooldownUntil,Date.now()+(e.delay||5*C.MIN))}))}catch{}auto=false;
    }else status=signal.aborted?"Search stopped; incomplete results were not saved.":e.message;
-   return {...answer(status),topic:term};
+   return {...answer(status),topic:term,outcome:signal.aborted&&!timedOut?"stopped":"error"};
   }finally{clearTimeout(timer);controller=null;working=false;next=Math.max(Date.now()+120000,data.cooldownUntil);update()}
  }
- async function start(){await ensure();if(auto)return answer("Continuous learning is already enabled in this tab.");if(!consent())return answer("Learning not started.");auto=true;next=Date.now();update();return answer("Continuous learning enabled. While this tab is visible, I will retrieve one due target per track together per round (up to eight), with at least two minutes between rounds and source backoff. This is reference indexing, not model training. No new automatic rounds begin while the tab is hidden; closing it ends the session.")}
+ async function start(){await ensure();if(auto)return answer("Continuous learning is already enabled in this tab.");if(!consent())return answer("Learning not started.");auto=true;next=Date.now();update();return answer("Continuous learning enabled. While this tab is visible, I will retrieve at least one due target per eligible track together per round (eight by default, up to twelve after an approved learning-policy upgrade), with at least two minutes between rounds and source backoff. This is reference indexing, not model training. No new automatic rounds begin while the tab is hidden; closing it ends the session.")}
  function stop(){auto=false;controller?.abort();status="Learning paused";update();return answer("Continuous learning paused. Existing references remain saved.")}
  async function summary(){await ensure();const rows=data.records.filter(r=>r.source),stats=C.totals(curriculum,data);return answer("My device knowledge contains "+fmt(rows.length)+" saved references ("+fmt(rows.filter(r=>r.source.kind==="wiki").length)+" retrieved public references), "+data.rounds+" learning rounds, and "+fmt(curriculum.targets.length+data.custom.length)+" curriculum targets.\n"+stats.map(t=>t.name+": "+t.retrieved+" retrieved / "+t.total+" targets").join("\n")+"\n"+(auto?"Continuous learning enabled while this tab is visible.":"Continuous learning paused.")+" References are not evidence of fluency or training.",rows.sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated)).slice(0,3))}
  function exactRows(term){const key=normalize(term).toLowerCase();return data.records.filter(r=>r.source&&[r.target.name,r.target.title,r.source.title].some(x=>x.toLowerCase()===key)).slice(0,3)}
@@ -126,5 +127,5 @@
  $("knowledgeExport").onclick=async()=>{try{await ensure();const pack=await P.make(data);S.download(new Blob([JSON.stringify(pack)],{type:"application/json"}),"aiden-knowledge-backup.json");notice("Knowledge backup exported.")}catch(e){notice(e.message)}};
  setInterval(()=>{if(auto&&ready&&!working&&!document.hidden&&Date.now()>=next)round().then(()=>{},e=>{auto=false;status=e.message;update()})},1000);
  (async()=>{try{const [r,d]=await Promise.all([fetch("./curriculum.json",{cache:"no-cache"}),db.read()]);if(!r.ok)throw Error("Curriculum unavailable. Upload all package files.");curriculum=C.curriculum(await r.json());data=d;ready=true;status=""}catch(e){initialError=e.message}update()})();
- root.AidenKnowledge={route,attach,round,start,stop,summary,publicSearch,lookup:async term=>{await ensure();return P.search(data.records,normalize(term),4)},read:()=>data,ready:()=>ready};
+ root.AidenKnowledge={route,attach,round,start,stop,summary,publicSearch,preview:async()=>{await ensure();const extras=root.AidenAdaptive?await root.AidenAdaptive.budget():0;return {targets:extras?root.AidenAdaptiveCore.choose(curriculum,data,extras):C.choose(curriculum,data,1),cooldownUntil:data.cooldownUntil,working,extras}},cancelCurrent:()=>{if(!working||!controller)return false;controller.abort();return true},working:()=>working,stats:async()=>{await ensure();return {references:data.records.filter(r=>r.source).length,publicReferences:data.records.filter(r=>r.source?.kind==="wiki").length,rounds:data.rounds,tracks:C.totals(curriculum,data),active:auto,working,cooldownUntil:data.cooldownUntil}},lookup:async (term,publicOnly=false)=>{await ensure();return P.search(publicOnly?data.records.filter(r=>r.source?.kind!=="note"):data.records,normalize(term),4)},read:()=>data,ready:()=>ready};
 })(globalThis);

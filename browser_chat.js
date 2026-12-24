@@ -5,7 +5,7 @@
  const choice=$("browserModelChoice");
  const standalone=document.documentElement?.dataset?.aidenStandalone==="true";
  const scriptUrl=document.currentScript?.src;
- const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.1',scriptUrl).href:'/static/browser_engine_worker.js';
+ const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.4',scriptUrl).href:'/static/browser_engine_worker.js';
  const models={compact:new Set(["Qwen2.5-0.5B-Instruct-q4f16_1-MLC","Qwen2.5-0.5B-Instruct-q4f32_1-MLC"]),balanced:new Set(["Qwen2.5-1.5B-Instruct-q4f16_1-MLC","Qwen2.5-1.5B-Instruct-q4f32_1-MLC"])};
  let selected=false,ready=false,worker=null,pending=null,serial=0,model="",tier="compact";
  const modelLabel=()=>tier==="balanced"?"Qwen 1.5B":"Qwen 0.5B";
@@ -16,16 +16,17 @@
   load.textContent=ready?"Browser AI ready":loading?"Loading browser AI…":selected?"Retry browser AI":"Use browser AI";
   remember.disabled=standalone||!selected||loading;
  }
- function destroy(reason="Browser engine stopped."){
+ function cancelError(reason){const e=Error(reason);e.name="AbortError";return e}
+ function destroy(reason="Browser engine stopped.",cancelled=false){
   const old=worker;worker=null;ready=false;model="";if(old)old.terminate();
-  if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(Error(reason));}
+  if(pending){const p=pending;pending=null;clearTimeout(p.timer);clearTimeout(p.stopTimer);p.reject(cancelled||p.cancelRequested?cancelError(reason):Error(reason));}
  }
- function call(type,payload={},timeout=180000){
+ function call(type,payload={},timeout=180000,onDelta=null){
   return new Promise((resolve,reject)=>{
    if(!worker||pending){reject(Error("Browser engine is not available."));return;}
    const id=++serial;
    const timer=setTimeout(()=>{destroy("Browser model timed out.");},timeout);
-   pending={id,resolve,reject,timer,type};
+   pending={id,resolve,reject,timer,type,onDelta,received:0,cancelRequested:false,stopTimer:null};
    try{worker.postMessage({id,type,...payload});}
    catch(e){destroy("Could not communicate with the browser engine.");}
   });
@@ -33,10 +34,16 @@
  function handle(data){
   if(!pending||data?.id!==pending.id)return;
   if(data.type==="progress"){display(String(data.message||"Loading…").slice(0,400));return;}
-  const p=pending;pending=null;clearTimeout(p.timer);
-  if(data.type==="error"){p.reject(Error(String(data.message||"Browser engine failed.").slice(0,400)));return;}
+  if(data.type==="delta"&&pending.type==="chat"&&data.model===model&&typeof data.delta==="string"){
+   if(pending.cancelRequested)return;
+   pending.received+=data.delta.length;
+   if(pending.received>8000){destroy("Browser model exceeded response limit.");return}
+   try{pending.onDelta?.(data.delta)}catch{}return;
+  }
+  const p=pending;pending=null;clearTimeout(p.timer);clearTimeout(p.stopTimer);
+  if(data.type==="error"){p.reject(p.cancelRequested?cancelError("Generation stopped. Reload the model if needed."):Error(String(data.message||"Browser engine failed.").slice(0,400)));return;}
   if(p.type==="load"&&data.type==="ready"&&models[tier].has(data.model)){p.resolve(data);return;}
-  if(p.type==="chat"&&data.type==="answer"&&data.model===model&&typeof data.answer==="string"&&data.answer.trim()&&data.answer.length<=8000){p.resolve(data);return;}
+  if(p.type==="chat"&&data.type==="answer"&&data.model===model&&typeof data.answer==="string"&&(data.answer.trim()||data.stopped===true||p.cancelRequested)&&data.answer.length<=8000){p.resolve({...data,stopped:data.stopped===true||p.cancelRequested});return;}
   if(p.type==="reset"&&data.type==="reset"&&data.model===model){p.resolve(data);return;}
   if(p.type==="code"&&data.type==="code"&&data.model===model&&typeof data.answer==="string"&&data.answer.trim()&&data.answer.length<=12000){p.resolve(data);return;}
   p.reject(Error("Invalid response from the browser engine."));
@@ -62,21 +69,21 @@
   destroy();selected=false;remember.checked=false;syncButtons();display(standalone?"Browser model stopped. Local tools remain available.":"Server chat selected. Browser conversation context was cleared.");
   if(typeof refresh==="function")refresh();
  };
- async function reply(question){
+ async function reply(question,onDelta=null,references=[]){
   if(!selected||!ready)throw Error("Browser model is not ready. Retry loading or explicitly switch to server AI.");
   if(question.length>800)throw Error("Browser test prompts are limited to 800 characters.");
   syncButtons(true);
   try{
-   const memory=globalThis.AidenBrowserWorkspace?.context(question)||"";
-   const result=await call("chat",{question,memory},180000);
-   const response={answer:result.answer,sources:[],research_errors:[],mode:"browser_chat",freshness:"browser_unverified",tone:"neutral"};
+   const memory=references.length?"":globalThis.AidenBrowserWorkspace?.context(question)||"";
+   const result=await call("chat",{question,memory,references},180000,onDelta);
+   const response={answer:result.answer,sources:[],research_errors:[],mode:"browser_chat",freshness:"browser_unverified",tone:"neutral",stopped:!!result.stopped,finish:result.finish||"unknown"};
    if(!standalone&&remember.checked){
     try{const saved=await api("browser-chat/record",{question,answer:result.answer,model},10000);response.chat_id=saved.chat_id;}
     catch(e){notice("Browser reply generated, but history was not saved: "+e.message);}
    }
-   display("Browser AI ready. No cloud inference fallback was used.");
+   display(result.stopped?"Generation stopped. Browser AI remains loaded.":"Browser AI ready. No cloud inference fallback was used.");
    return response;
-  }catch(e){destroy();display("Browser engine failed: "+e.message+" Reload the model before chatting again.");throw Error("Browser AI failed: "+e.message+" No cloud fallback was used.");}
+  }catch(e){destroy();if(e.name==="AbortError"){display("Generation stopped. Reload Browser AI to continue.");throw e}display("Browser engine failed: "+e.message+" Reload the model before chatting again.");throw Error("Browser AI failed: "+e.message+" No cloud fallback was used.");}
   finally{syncButtons();}
  }
  async function generateCode(question,language){
@@ -84,10 +91,18 @@
   if(question.length>800)throw Error("Code requests must be at most 800 characters.");
   syncButtons(true);
   try{const result=await call("code",{question,language},300000);display("Code draft generated locally. No cloud fallback.");return result;}
-  catch(e){destroy();display("Browser engine failed: "+e.message+" Reload the model.");throw Error("Code generation failed: "+e.message+" No cloud fallback was used.");}
+  catch(e){destroy();if(e.name==="AbortError"){display("Code drafting stopped. Reload Browser AI to continue.");throw e}display("Browser engine failed: "+e.message+" Reload the model.");throw Error("Code generation failed: "+e.message+" No cloud fallback was used.");}
   finally{syncButtons();}
  }
  async function reset(){if(!ready)return true;try{await call("reset",{},10000);return true}catch(e){destroy();display("Browser model stopped because its conversation could not be reset. Load it again.");syncButtons();return false}}
- window.AidenBrowserChat={reset,active:()=>selected,ready:()=>ready,label:()=>selected?"browser · "+(ready?modelLabel():"not ready"):null,reply,generateCode};
+ function cancelable(){return !!pending&&["chat","code"].includes(pending.type)&&!pending.cancelRequested}
+ function interrupt(){
+  if(!cancelable())return false;
+  if(pending.type==="code"){destroy("Code drafting stopped. Reload the model to continue.",true);return true}
+  pending.cancelRequested=true;try{worker.postMessage({id:pending.id,type:"stop"})}catch{destroy("Generation stopped.",true);return true}
+  pending.stopTimer=setTimeout(()=>destroy("Generation stopped. Reload the model to continue.",true),8000);
+  return true;
+ }
+ window.AidenBrowserChat={referenceSlots:()=>tier==="balanced"?2:1,reset,cancelable,interrupt,active:()=>selected,ready:()=>ready,label:()=>selected?"browser · "+(ready?modelLabel():"not ready"):null,reply,generateCode};
  syncButtons();
 })();

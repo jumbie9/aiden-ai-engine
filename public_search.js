@@ -21,7 +21,7 @@
   }return valid;
  }
  async function fetchSearch(term,{signal,fetcher=root.fetch,now=Date.now()}={}){
-  const response=await fetcher(url(term),{credentials:"omit",redirect:"error",cache:"no-store",signal,headers:{"Api-User-Agent":"AidenAether/5.1 (https://github.com/jumbie9/aiden-ai-engine)"}});
+  const response=await fetcher(url(term),{credentials:"omit",redirect:"error",cache:"no-store",signal,headers:{"Api-User-Agent":"AidenAether/5.4 (https://github.com/jumbie9/aiden-ai-engine)"}});
   if(response.status===429||response.status===503)throw new C.SourceError("Public source is rate limited or busy. Search paused.",C.retryAfter(response.headers.get("Retry-After"),now));
   if(!response.ok)throw new C.SourceError("Public search returned HTTP "+response.status+".");
   const text=await response.text();if(text.length>1_500_000)throw new C.SourceError("Public search response too large.");

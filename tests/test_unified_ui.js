@@ -1,14 +1,14 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),path=require("node:path"),crypto=require("node:crypto").webcrypto;
 const root=path.resolve(__dirname,".."),html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const files=[...html.matchAll(/<script src="\.\/([^"?]+)[^"]*"/g)].map(x=>x[1]);
-const requests=[],downloads=[],canvasCalls=[];
+const requests=[],downloads=[],canvasCalls=[],modelCalls=[];
 let clock=Date.now();
 class D extends Date {constructor(...args){super(...(args.length?args:[clock]))}static now(){return clock}}
 function E(tag=""){return {tagName:tag.toUpperCase(),children:[],value:"",hidden:false,disabled:false,textContent:"",checked:false,dataset:{},classList:{toggle(){}},append(...xs){this.children.push(...xs)},replaceChildren(...xs){this.children=[...xs]},setAttribute(k,v){this[k]=v},getAttribute(k){return this[k]},querySelector(){return null},focus(){},click(){},remove(){},getContext(){return {createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)}},putImageData(p){canvasCalls.push(p.data.length)},drawImage(){}}},toDataURL(){return "data:image/png;base64,iVBORw0KGgo="}}}
 function fakeDB(){const map=new Map();return {open(name){const q={};if(!map.has(name))map.set(name,new Map());const db=map.get(name);queueMicrotask(()=>{q.result={createObjectStore(){},transaction(store){if(!db.has(store))db.set(store,new Map());const data=db.get(store);let aborted=false;const tx={abort(){aborted=true;tx.onabort?.()},objectStore:()=>({get(key){const r={};queueMicrotask(()=>{r.result=structuredClone(data.get(key));r.onsuccess?.();if(!aborted)queueMicrotask(()=>tx.oncomplete?.())});return r},put(value,key){data.set(key,structuredClone(value))}})};return tx}};q.onsuccess?.()});return q}}}
 const db=fakeDB(),storage=new Map();
 class U extends URL{static createObjectURL(b){downloads.push(b);return "blob:test"}static revokeObjectURL(){}}
-class W{constructor(){}terminate(){}postMessage(x){queueMicrotask(()=>{const model="Qwen2.5-0.5B-Instruct-q4f16_1-MLC";if(x.type==="load")this.onmessage({data:{id:x.id,type:"ready",model}});if(x.type==="reset")this.onmessage({data:{id:x.id,type:"reset",model}});if(x.type==="chat")this.onmessage({data:{id:x.id,type:"answer",model,answer:"Mock local model response"}});if(x.type==="code")this.onmessage({data:{id:x.id,type:"code",model,answer:"```javascript\nfunction triple(n){return n*3;}\n```",finish:"stop"}})})}}
+class W{constructor(){}terminate(){}postMessage(x){modelCalls.push(x);queueMicrotask(()=>{const model="Qwen2.5-0.5B-Instruct-q4f16_1-MLC";if(x.type==="load")this.onmessage({data:{id:x.id,type:"ready",model}});if(x.type==="reset")this.onmessage({data:{id:x.id,type:"reset",model}});if(x.type==="chat"){this.onmessage({data:{id:x.id,type:"delta",model,delta:"Mock local "}});if(x.question==="Give me a long reply"){this.active=x.id;return}this.onmessage({data:{id:x.id,type:"delta",model,delta:"model response"}});this.onmessage({data:{id:x.id,type:"answer",model,answer:"Mock local model response",finish:"stop"}})}if(x.type==="stop"&&x.id===this.active){this.active=null;this.onmessage({data:{id:x.id,type:"answer",model,answer:"Mock local ",stopped:true,finish:"stopped"}})}if(x.type==="code")this.onmessage({data:{id:x.id,type:"code",model,answer:"```javascript\nfunction triple(n){return n*3;}\n```",finish:"stop"}})})}}
 function build(){
  const els=new Map();for(const m of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){assert(!els.has(m[2]));const e=E(m[1]);e.id=m[2];els.set(m[2],e)}els.get("browserModelChoice").value="compact";
  const doc={hidden:false,documentElement:{dataset:{aidenStandalone:"true"}},currentScript:null,getElementById:i=>els.get(i),querySelectorAll:()=>[],querySelector:()=>null,createElement:E,createTextNode:t=>({textContent:t}),body:E()};
@@ -25,11 +25,11 @@ const tick=()=>new Promise(r=>setImmediate(r));
 const flatten=e=>[e?.textContent,...(e?.children||[]).map(flatten)].filter(Boolean).join(" ");
 async function ask(h,q,expect){h.els.get("question").value=q;await h.run("send()");const txt=flatten(h.els.get("messages").children.at(-1));assert.match(txt,expect,q+": "+txt);return h.els.get("messages").children.at(-1)}
 (async()=>{
- const h=build();await tick();assert.equal(h.c.AidenKnowledge.ready(),true);assert.equal(h.c.AidenDeveloper.ready(),true);
+ const h=build();await tick();assert.equal(h.c.AidenKnowledge.ready(),true);assert.equal(h.c.AidenDeveloper.ready(),true);assert.equal(h.c.AidenSelfModel.ready(),true);
  await ask(h,"Index starter knowledge",/8 starter references/);
  await ask(h,"i want you to learn the patwa of British Guyana",/Requested topic: Guyanese Creole.*8 tracks/s);assert.equal(requests[0].length,8);assert.ok(requests[0].includes("Guyanese Creole"));
  await ask(h,"What have you learned about Guyanese Patwa?",/Synthetic fixture reference for Guyanese Creole/);await ask(h,"What does Guyanese Patwa mean?",/saved knowledge/);
- await ask(h,"What have you learned independently?",/8 retrieved public references/);
+ await ask(h,"What have you learned independently?",/8 retrieved public references/);await ask(h,"Are you conscious?",/do not have evidence of subjective consciousness/);await ask(h,"What are your goals?",/Lowest retrieved coverage/);await ask(h,"Reflect on your progress",/first saved reflection baseline/);
  await ask(h,"Learn across all subjects",/cooldown/);assert.equal(requests.length,1);
  await ask(h,"Start learning",/Continuous learning enabled/);clock+=121000;for(const fn of h.intervals)fn();await tick();await tick();assert.equal(requests.length,2);assert.equal(requests[1].length,8);
  await ask(h,"Stop learning",/paused/);
@@ -50,15 +50,74 @@ async function ask(h,q,expect){h.els.get("question").value=q;await h.run("send()
  h.els.get("browserDeviceMemory").checked=true;h.els.get("browserDeviceMemory").onchange();await ask(h,"Remember my name is Rohan",/Saved to memory/);await ask(h,"What is my name?",/Rohan/);
  await ask(h,"Improve the calculator division by zero",/Baseline tests: 4\/4\. Candidate tests: 5\/5/);
  await ask(h,"Approve it",/Checkpoint approved/);
- await ask(h,"Show version history",/Approved via Aiden chat/);
+ await ask(h,"Show version history",/Approved via Aiden chat/);await ask(h,"Run a self-check",/passed 2\+3 test/);await ask(h,"Reflect on your progress",/developer checkpoints: \+1/);
  await ask(h,"Restore previous version",/Restored Starter calculator/);
  await ask(h,"Run code tests",/Candidate tests: 4\/4/);
  await h.els.get("knowledgeExport").onclick();const kb=downloads.at(-1);assert.equal(JSON.parse(await kb.text()).schema,"aiden-knowledge-v1");
  await h.els.get("developerExport").onclick();const dev=downloads.at(-1);assert.equal(JSON.parse(await dev.text()).schema,"aiden-developer-v1");
  const r=build();await tick();assert.ok(r.els.get("messages").children.length>2);assert.match(flatten(r.els.get("messages")),/Make it at night/);await ask(r,"What have you learned about Guyanese Patwa?",/Synthetic fixture/);await ask(r,"Show saved images",/Vision 2/);await ask(r,"Show version history",/Restored Starter calculator/);
  await r.els.get("developerImport").onchange({target:{files:[{size:dev.size,text:()=>dev.text()}],value:""}});await r.els.get("knowledgeImport").onchange({target:{files:[{size:kb.size,text:()=>kb.text()}],value:""}});
- await r.els.get("browserModelLoad").onclick();assert.equal(r.c.AidenBrowserChat.ready(),true);await ask(r,"Tell me a joke",/Mock local model response/);
+ await r.els.get("browserModelLoad").onclick();assert.equal(r.c.AidenBrowserChat.ready(),true);const modelMsg=await ask(r,"Tell me a joke",/Mock local model response/);
+ const rate=modelMsg.children.find(x=>x.className==="message-actions").children.find(x=>x.textContent==="Useful");await rate.onclick();assert.equal((await r.c.AidenSelfModel.snapshot()).metrics.useful,1);
+ r.els.get("question").value="Give me a long reply";const pending=r.run("send()");await tick();assert.equal(r.els.get("stopGeneration").hidden,false);assert.match(flatten(r.els.get("messages").children.at(-1)),/Mock local/);r.els.get("stopGeneration").onclick();await pending;assert.match(flatten(r.els.get("messages").children.at(-1)),/Generation stopped/);assert.equal((await r.c.AidenSelfModel.snapshot()).metrics.stopped,1);assert.equal(r.c.AidenBrowserChat.ready(),true);
+ await ask(r,"Tell me a joke again",/Mock local model response/);
  await ask(r,"Write a JavaScript function that triples a number",/drafted JAVASCRIPT source/);
- await ask(r,"Improve your own code",/cannot silently rewrite/);await r.els.get("newChat").onclick();assert.equal(r.els.get("messages").children.length,0);assert.equal(r.c.AidenBrowserChat.ready(),true);const fresh=build();await tick();assert.equal(fresh.els.get("messages").children.length,0);
- console.log("PASS: natural request routing, contextual follow-ups, full-text search fixture, recent-chat persistence and new-chat reset; 8-track directed and continuous learning (mock public API), cooldown, saved source retrieval, local HTML and Python source, actual Vision 2 inference with simulated canvas, image gallery, memory, real code test gate and rollback, portable knowledge/developer backup, persisted reload, and mocked browser model routing.");
+ await ask(r,"Improve your own code",/cannot silently rewrite/);await r.els.get("newChat").onclick();assert.equal(r.els.get("messages").children.length,0);assert.equal(r.c.AidenBrowserChat.ready(),true);const fresh=build();await tick();assert.equal(fresh.els.get("messages").children.length,0);assert.equal((await fresh.c.AidenSelfModel.snapshot()).metrics.useful,1);
+ const beforeReview=requests.length;
+ await ask(fresh,"Plan your next learning round",/preview only/);
+ await ask(fresh,"Show your learning priorities",/ranked by retrieved coverage/);
+ await ask(fresh,"Audit your knowledge",/Saved-reference quality audit/);
+ await ask(fresh,"Compare sources for Guyanese Creole",/not independent corroboration/);
+ await ask(fresh,"How confident are you",/not checked the underlying claims/);
+ assert.equal(requests.length,beforeReview);
+ await ask(fresh,"Propose a self-improvement",/Baseline: 8\/8; candidate: 8\/8/);
+ assert.equal((await fresh.c.AidenAdaptive.read()).active.extras,0);
+ await ask(fresh,"Approve learning upgrade",/revision 1 activated/);
+ const active=(await fresh.c.AidenAdaptive.read()).active.extras;assert.ok(active===2||active===4);
+ clock+=121000;await ask(fresh,"Learn across all subjects",/across 8 tracks/);assert.equal(requests.at(-1).length,8+active);
+ const reopened=build();await tick();assert.equal((await reopened.c.AidenAdaptive.read()).active.extras,active);
+ await ask(reopened,"Rollback learning upgrade",/Restored the prior policy/);assert.equal((await reopened.c.AidenAdaptive.read()).active.extras,0);
+ clock+=121000;await ask(reopened,"Research elephants and review sources",/Evidence: 3 distinct public articles/);
+ await ask(reopened,"Show the second source",/Source 2: African elephant/);
+ const priorRequests=requests.length;
+ await ask(reopened,"Set goal: learn 1 more science reference",/Saved a measurable learning goal/);
+ await ask(reopened,"Show goal progress",/in progress/);
+ assert.equal(requests.length,priorRequests);
+ clock+=121000;await ask(reopened,"Run next goal step",/target reached/);
+ assert.equal(requests.length,priorRequests+1);
+ await ask(reopened,"Run knowledge assessment",/sampled public target records passed both checks/);
+ await ask(reopened,"Show assessment history",/passed both checks/);
+ const beforeGround=requests.length;
+ await ask(reopened,"Reason using saved knowledge: What is Guyanese Creole?",/extractive/);
+ const factual=await ask(reopened,"What does Guyanese Patwa mean?",/saved knowledge/);
+ const correct=factual.children.find(x=>x.className==="message-actions").children.find(x=>x.textContent==="Correct");
+ correct.onclick();assert.equal(reopened.els.get("question").value,"Teach me: What does Guyanese Patwa mean? => ");
+ await ask(reopened,"Correction: My user-provided explanation of this fixture.",/Correction #1 saved/);
+ await ask(reopened,"What does Guyanese Patwa mean?",/Recalled from your saved correction #1/);
+ await ask(reopened,"What is 15% of 80?",/= 12/);
+ await ask(reopened,"Calculate 2+3*4",/= 14/);
+ assert.equal(requests.length,beforeGround);
+ const newer=build();await tick();await ask(newer,"Show goal progress",/target reached/);await ask(newer,"Show assessment history",/passed both checks/);
+ await ask(newer,"What does Guyanese Patwa mean?",/Recalled from your saved correction #1/);
+ await ask(newer,"Forget correction 1",/removed/);await ask(newer,"What does Guyanese Patwa mean?",/saved knowledge/);
+ await newer.els.get("browserModelLoad").onclick();
+ const modelAnswer=await ask(newer,"Reason using saved knowledge: What is Guyanese Creole?",/Mock local model response/);
+ const groundedCall=modelCalls.filter(x=>x.type==="chat").at(-1);assert.equal(groundedCall.references.length,1);assert.match(groundedCall.references[0].title,/Guyanese Creole/);assert.equal(groundedCall.memory,"");
+ assert.match(flatten(modelAnswer),/supplied saved excerpts/);
+ await ask(newer,"Explain it in simpler terms",/Mock local model response/);
+ assert.equal(modelCalls.filter(x=>x.type==="chat").at(-1).references.length,1);
+ await newer.c.AidenDeveloper.saveSource("generated.js","function triple(n){return n+n+n;}");
+ await ask(newer,"Add test: generated.js | triple | [4] | 12",/Added behavior test/);
+ await ask(newer,"Propose improvement to generated.js: simplify multiplication",/Test gate passed/);
+ assert.ok(newer.c.AidenDeveloper.read().draft.files.find(f=>f.path==="generated.js").text.includes("n*3"));
+ const beforeCode=newer.c.AidenDeveloper.read().draft.files.find(f=>f.path==="calculator.js").text;
+ await ask(newer,"Propose improvement to calculator.js: add a function",/Candidate did not pass the test gate/);
+ assert.equal(newer.c.AidenDeveloper.read().draft.files.find(f=>f.path==="calculator.js").text,beforeCode);
+ await ask(newer,"Run code tests",/Test gate passed/);
+ await ask(newer,"Approve tested checkpoint",/Checkpoint approved/);
+ await ask(newer,"Cancel goal 1",/cancelled/);
+ await newer.els.get("newChat").onclick();await ask(newer,"Show goal progress",/cancelled/);
+ console.log("PASS: goal creation, real progress after a grouped retrieval, assessment persistence, correction save/recall/delete/reload, local arithmetic, offline evidence grounding, mock model grounding and contextual follow-up, no implicit network request, new-chat persistence.");
+ console.log("PASS: adaptive plan, source audit, evidence comparison, no implicit network research, actual approved learning-budget application, persisted policy, rollback and combined research/review.");
+ console.log("PASS: self-model metrics, goals, measured reflections and checks, feedback, mocked streamed replies/stop/resume; natural request routing, contextual follow-ups, full-text search fixture, recent-chat persistence and new-chat reset; 8-track directed and continuous learning (mock public API), cooldown, saved source retrieval, local HTML and Python source, actual Vision 2 inference with simulated canvas, image gallery, memory, real code test gate and rollback, portable knowledge/developer backup, persisted reload, and mocked browser model routing.");
 })().catch(e=>{console.error(e.message);console.error(e.stack?.slice(-1800));process.exitCode=1});
