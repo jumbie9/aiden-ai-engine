@@ -1,15 +1,74 @@
-# Aiden Aether 5.4 — Reflective Intelligence
-One browser-based chat for Aiden's local AI, Image, Knowledge and Developer engines, without requiring new websites or paid inference APIs.
+# Aiden Aether 5.6 — Unified Workspace
 
-## Upgrade your EXISTING GitHub Pages chat
+Use **one Aiden Aether chat**: https://jumbie9.github.io/aiden-ai-engine/
 
-1. Back up your existing repository if desired. Keep the Image Hub, Knowledge Hub, Developer Engine and Render projects; do not delete or recreate them.
-2. Extract this ZIP. In **jumbie9/aiden-ai-engine** on GitHub, open **Add file → Upload files**. Upload the extracted contents to the root of `main`, including the new JS files, curriculum, model manifests, model weight files, HTML and CSS. Do not upload the ZIP itself or a wrapping directory. Each model weight file is under 7 MB.
-3. Commit the update. Leave existing GitHub Pages settings unchanged (main, / root).
-4. Wait for Pages to deploy, then open https://jumbie9.github.io/aiden-ai-engine/ and hard refresh. The browser title and header must show **Aiden Aether 5.4 — Reflective Intelligence**.
-5. The new app retains the old 4.25 device memory and chat knowledge storage at the same Pages path. Previous hub workspaces are separate databases; export their backups once and use **Engines, memory & backups** on the main page to import them. Developer backup import replaces the main chat's developer workspace only; export its current backup before replacing it. Knowledge import merges records.
+The repository name is a hosting name, not another assistant. No new pages or services are required for this upgrade. The Render app is a separate older server deployment; this ZIP updates the existing GitHub Pages test workspace only.
 
-This is the standalone GitHub Pages version, not an update to the Python server running on Render. There are no changes to any live repositories in this package. GitHub Pages hosts source and weights; your browser performs the computation. No paid inference API key is needed to use the built-in tools.
+## Upgrade your existing GitHub Pages chat
+
+1. Keep the current repository and all previous hubs as backups. Do not rename the Pages repository or change its URL; browser storage is tied to this origin and path.
+2. Extract this ZIP. Open **jumbie9/aiden-ai-engine** on GitHub, then **Add file → Upload files**. Upload the extracted files to the root of the existing `main` branch (not a surrounding folder or the ZIP itself).
+3. Commit the changes and keep the existing GitHub Pages deployment settings unchanged.
+4. After Pages deploys, open the address above and press Ctrl+F5. The browser tab title should read **Aiden Aether 5.6 — Unified Workspace**.
+5. The sidebar and the top model selector provide navigation and settings. The **same composer** handles normal chat, learning, research, images, websites, code and tasks.
+
+## What's new in 5.6
+
+- Aiden's own compact left conversation sidebar: new chat, search across title/text, saved and archived conversations, pin, rename, unarchive and delete.
+- New chat creates a new thread without deleting the previous thread. Each thread retains up to 60 text messages (and up to four validated public revision links per message), for at most 30 conversations. At the limit, delete a thread before starting another. Saved gallery images, code projects, knowledge and tasks remain in their individual stores and are available through the chat.
+- Session history is enabled by default **only in memory**. To retain chat text after closing/reloading the page, go to Settings → Data controls → Save conversations on this device. Consent specifically covers current session text and future chats. Turning it off erases persisted chat history while leaving the current tab's session conversations until reload. Previously opted-in single-thread text migrates into a conversation named from its first prompt. This browser storage is not encrypted or synchronized across devices. Archived chats remain searchable when viewing Archived.
+- Reopening a thread restores text and stored public links, not old interactive image/website/code previews or tool-specific follow-up context. The local model, if loaded, resumes up to four recent completed ordinary model-response pairs within its context limit. New chats start with a cleared local model conversation; shared, explicitly enabled device memory remains independent. Saved gallery and developer drafts can be requested again. Earlier error and stopped turns are not treated as completed model turns.
+- A single settings dialog: General (dark/light/system appearance and optional spoken replies), Conversation & model, Personalization, Learning & tasks, Data controls, Development, and Image creation. Existing engine controls and backups have moved here; they are not separate applications.
+- Attach a local text/code file (64 KB max; plain text, Markdown, CSV, JSON, JS, Python, HTML, CSS, XML, YAML or log). With it attached, ask "Inspect the file" for an extract or "Find [text]" to search lines. Attachment processing stays local; it does not execute or upload the file. If saved history is enabled, the filename and returned extract/search results become part of saved conversation text. Inputs are not retained as a reusable uploaded-file library. Semantic document analysis, PDF/image uploads and arbitrary binary files are not supported.
+- Ask "Open settings" or "Load browser AI" in chat to open the corresponding settings dialog. Browser-model download still requires explicit user confirmation.
+
+### Start here
+
+Ask **Write a simple HTML Hello World website and display it here**, **Generate a neural image of a tree at sunset**, **Learn languages: Guyanese Creole, Spanish, Japanese**, or **Show your self-model** directly in the same chat. For flexible conversations, use the top model selector and load Browser AI once the device allows it. Local tools are available without the model.
+
+GitHub Pages hosts the application and weights, while the browser performs computation. General Qwen conversation requires compatible WebGPU and an external initial model/runtime download; the existing research tool uses public Wikipedia references. No paid inference API is required, but this is not a full replacement for ChatGPT's models, broad tools or server-side services. Aiden's self-model is measurable operational state, not demonstrated subjective consciousness. Nothing in this update publishes to GitHub automatically.
+
+The following sections describe earlier releases and retained engine capabilities; references to prior layouts are historical.
+
+## What's new in 5.5 — Connected Intelligence
+
+One main conversation, no suggestions sidebar, no new paid service or repository. The existing browser databases remain intact at the same GitHub Pages path. Device-local workflow plans and diagnostic summaries are stored in new separate databases.
+
+| Ask Aiden | Expected behavior |
+|---|---|
+| Plan task: research Guyanese Creole | Save a three-step public research/review/report plan without contacting a source |
+| Run task 1 | Execute the saved workflow; show real stages and ask before public retrieval |
+| Resume task 1 | Continue from the next stored checkpoint after a cooldown, cancellation, or failure |
+| Show tasks / Show task 1 | Show persistent workflow progress and reports |
+| Plan task: learn across all subjects | Create a preview, grouped retrieval, assessment and goal-review workflow |
+| Start task: review code | Run an actual protected test report and record findings without approved changes |
+| Plan task: improve file calculator.js: simplify addition | Inspect a small tested draft, generate and test a candidate using Browser AI, ask before staging, re-test and report; no automatic checkpoint approval |
+| Cancel task 1 / Restart task 1 | Cancel or reset the task's own records, leaving learned references and project files intact |
+| Show knowledge graph | Count distinct public and starter reference nodes, by subject |
+| Connect knowledge about Guyanese Creole | Show relevant lexical neighbors from current saved references |
+| Connect quantum computing and mathematics | Look for a bounded multi-link path between saved references; say when no qualifying path is found |
+| Search memory: Rohan | Search permitted device notes, saved corrections, task reports and opted-in saved chat text locally |
+| What did we discuss about elephants? | Search opted-in recent chat only |
+| Learn languages: Guyanese Creole, Spanish, Japanese | Request multiple named language articles together with one due target per other eligible subject track |
+| Learn topics: Python, photosynthesis, Guyanese Creole | Request two to four public curriculum topics together with due targets from other tracks |
+| Show language coverage | Report actual indexed human-language reference counts, not fluency |
+| Run reasoning assessment | Execute twelve fixed functional checks and save results |
+| Show reasoning assessment history | See the retained diagnostic summaries |
+
+### Checkpointed workflows
+Aiden uses four allow-listed plans (public research, all-subject learning, code review, and tested small-file improvement), not unrestricted model-generated commands. Planning itself never contacts public sources. Run/Start/Resume executes remaining steps in the open tab and saves each successful result as a checkpoint. Public research and grouped learning retain their normal consent, rate limits and cooldowns. A cooldown, cancelled consent, failed model/source request, or missing draft/test pauses a task rather than marking the pending step complete. A successful research report contains stored exact article revision IDs; if a revision is missing on resume, restart the task explicitly to obtain new evidence. Completed reports are historical snapshots, not proof that a later draft or source is unchanged. Restart resets only the task's own logs. A stopped or timed-out task may need its two-minute ownership lease to expire if the old tab was closed. The lease prevents stale-owner checkpoint writes; a browser interruption between a side effect and its saved checkpoint can require repeating that step. The application does not continue workflow execution after the tab is closed. Task reports may include user-supplied requests and local test details; keep sensitive material out of them. Clear plans and reports in settings when needed. Existing knowledge and developer backups do not include the new task ledger.
+
+The tested-file improvement workflow uses the existing 5.4 small JavaScript candidate workflow (800-character model request budget, bounded interpreter, protected tests, explicit staging confirmation). It pauses when no acceptable candidate is available. It never approves or publishes code automatically. A separate **Approve tested checkpoint** remains necessary, and source must still be reviewed before real deployment.
+
+### Knowledge graph
+Nodes are validated, distinct public/starter reference records; private notes are excluded. Edges show shared informative title terms or a title term in a saved excerpt, with the actual overlapping term displayed. The graph is calculated locally from the current library, with common terms and frequent references filtered. Neighbor lists are bounded; path search examines at most three links, 12 neighbors per node and 100 visited nodes. These are lexical associations, not semantic or causal claims, and the absence of a path does not prove topics are unrelated. No extra graph database, model call or public search is required.
+
+### Local memory retrieval and named-topic batches
+Explicit memory search ranks matching opt-in saved notes and recent chat, user-confirmed corrections, and task reports. It labels each source and date where available, excludes recursive memory-search commands/results, returns at most six short excerpts and sends no data online. It is not a complete transcript archive or semantic embedding model. It respects disabled memory/chat storage; corrections/tasks have their separate clear controls. Chat history still contains only up to 60 opted-in messages. Data remains unencrypted.
+
+The existing one-per-eligible-track scheduler and tested adaptive policy remain unchanged for ordinary rounds. A directed named-topic batch explicitly requests two to four titles; it replaces the base slot in each requested track with all requested titles, while keeping one due target in each other eligible track (at most 11 total in one request). It uses the prior source restriction, cooldown and backoff. Titles are indexed, not trained into model weights. Unknown titles may return no usable reference. Showing language coverage does not establish ability to understand or speak any language.
+
+The fixed problem-solving diagnostic exercises real local arithmetic, bounded code, URL safety, task planning, graph path lookup on synthetic records, private-memory exclusion, image routing and adaptive scheduling. Results are saved separately (up to twelve), not evidence of general intelligence or consciousness. Optional Browser AI is still the same small pretrained model; grounded generation remains limited and unverified on actual WebGPU hardware.
 
 ## What's new in 5.4 — Reflective Intelligence
 

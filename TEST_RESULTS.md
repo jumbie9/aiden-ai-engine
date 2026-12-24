@@ -1,5 +1,18 @@
-# Aiden Aether 5.4 verification
+# Aiden Aether 5.6 verification
+- PASS: multi-chat navigation, old single-thread history migration, thread isolation, new-chat retention, pin/rename, search, archive, deletion, reload, opt-in persistence and disabling stored history (simulated IndexedDB).
+- PASS: settings category navigation, open-settings request, theme persistence, local attachment search and no external request, static HTML IDs and script validation.
+- PASS: previous 5.5 capabilities retained; 11 JavaScript suites executed.
+- NOT VERIFIED: updated real-browser layout, touch/keyboard accessibility, voice/model runtime. Playwright could not start because its Chromium executable is missing.
+
+## Retained verification coverage
 - PASS: JavaScript static syntax checks.
+- PASS: 11 automated JavaScript suites, including all prior tests.
+- PASS: actual local lexical graph construction on validated synthetic records, duplicate identity/private-note exclusion, informative edges, bounded multi-hop and absent-path behavior.
+- PASS: allow-listed workflow plan schema, persisted checkpoints, cooldown pause/resume, completion, source revision lookup, cancel/restart, lease takeover and stale-owner rejection, real grouped learning and code-review workflow paths using mock public sources.
+- PASS: model-assisted file improvement task pauses when model is not loaded, resumes with mocked generation, executes real restricted code tests, stages a passing draft with confirmation, does not approve/publish.
+- PASS: local opt-in memory search, source/date labels, disabled-store handling, task recall, recursive-search suppression, persisted reload and self-model workflow counts.
+- PASS: 12/12 fixed problem-solving checks on actual deterministic functions/synthetic fixtures and saved diagnostic history.
+- PASS: named multi-language batch with three requested human-language targets and all seven other eligible tracks in one synthetic public retrieval request.
 - PASS: goal ledger schema, real progress after grouped mock retrieval, cancellation, persisted reload, retrieval-assessment metadata/title check and persisted counts.
 - PASS: explicitly confirmed exact-question correction memory, UI correction action, recall, deletion, persistence and no implicit network research.
 - PASS: relevance-filtered local evidence, private-note exclusion, reference bounding, actual worker protocol with mocked text model, source context follow-up, no source-excerpt history injection, extractive no-model response.
