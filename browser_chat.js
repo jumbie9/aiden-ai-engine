@@ -5,7 +5,7 @@
  const choice=$("browserModelChoice");
  const standalone=document.documentElement?.dataset?.aidenStandalone==="true";
  const scriptUrl=document.currentScript?.src;
- const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.4',scriptUrl).href:'/static/browser_engine_worker.js';
+ const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.6',scriptUrl).href:'/static/browser_engine_worker.js';
  const models={compact:new Set(["Qwen2.5-0.5B-Instruct-q4f16_1-MLC","Qwen2.5-0.5B-Instruct-q4f32_1-MLC"]),balanced:new Set(["Qwen2.5-1.5B-Instruct-q4f16_1-MLC","Qwen2.5-1.5B-Instruct-q4f32_1-MLC"])};
  let selected=false,ready=false,worker=null,pending=null,serial=0,model="",tier="compact";
  const modelLabel=()=>tier==="balanced"?"Qwen 1.5B":"Qwen 0.5B";
@@ -60,7 +60,7 @@
    active.onmessage=e=>{if(worker===active)handle(e.data);};
    active.onerror=()=>{if(worker===active){destroy("Browser worker stopped or was blocked.");display(standalone?"Browser engine stopped or was blocked. Retry loading the model.":"Browser engine stopped or was blocked. Retry or explicitly switch to server AI.");syncButtons();}};
    const result=await call("load",{tier},900000);
-   ready=true;model=result.model;display(standalone?"Startup inference passed. Browser chat, local websites and illustrations are ready.":"Startup inference passed. Browser chat, local websites and illustrations are ready. Your own image engine can be used with confirmation.");
+   ready=true;model=result.model;await reset(globalThis.AidenHistory?.entries()||[]);if(!ready)return;display(standalone?"Startup inference passed. Browser chat, local websites and illustrations are ready.":"Startup inference passed. Browser chat, local websites and illustrations are ready. Your own image engine can be used with confirmation.");
   }catch(e){destroy();display("Browser AI unavailable: "+e.message+(standalone?" Retry loading the model.":" Retry or explicitly switch to server AI."));}
   finally{syncButtons();}
  };
@@ -94,7 +94,7 @@
   catch(e){destroy();if(e.name==="AbortError"){display("Code drafting stopped. Reload Browser AI to continue.");throw e}display("Browser engine failed: "+e.message+" Reload the model.");throw Error("Code generation failed: "+e.message+" No cloud fallback was used.");}
   finally{syncButtons();}
  }
- async function reset(){if(!ready)return true;try{await call("reset",{},10000);return true}catch(e){destroy();display("Browser model stopped because its conversation could not be reset. Load it again.");syncButtons();return false}}
+ async function reset(entries=[]){if(!ready)return true;const turns=[];for(let i=1;i<entries.length;i++){const u=entries[i-1],a=entries[i];if(u.who==="You"&&a.who==="Aiden"&&a.model&&u.text.length<=800&&a.text.length<=4000)turns.push({role:"user",content:u.text},{role:"assistant",content:a.text})}try{await call("reset",{turns:turns.slice(-8)},10000);return true}catch(e){destroy();display("Browser model stopped because its conversation could not be reset. Load it again.");syncButtons();return false}}
  function cancelable(){return !!pending&&["chat","code"].includes(pending.type)&&!pending.cancelRequested}
  function interrupt(){
   if(!cancelable())return false;

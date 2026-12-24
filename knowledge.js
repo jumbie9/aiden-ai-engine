@@ -22,35 +22,38 @@
  }
  async function round(term=null,directedOnly=false){
   if(working)return answer("A learning round is already in progress. Ask for learning status shortly.");
-  working=true;let rows=[],reserved=false,timedOut=false,timer,requested=null;controller=new AbortController();const signal=controller.signal;
+  working=true;let rows=[],reserved=false,timedOut=false,timer,requested=[];controller=new AbortController();const signal=controller.signal;
   function currentWait(){return Math.ceil(Math.max(0,data.cooldownUntil-Date.now())/1000)}
   try{
    await ensure();
    const extras=!term&&root.AidenAdaptive?await root.AidenAdaptive.budget():0;
-   if(term)requested=resolveTarget(term,data);
+   if(term){const terms=Array.isArray(term)?term:[term];if(!terms.length||terms.length>4)throw Error("Choose one to four public topics.");requested=[...new Map(terms.map(t=>{const x=resolveTarget(root.AidenPublicSearch.clean(normalize(t)),data);return [x.title.toLowerCase(),x]})).values()];}
    data=await db.update(s=>{
-    if(requested){
-      const prior=s.custom.find(x=>x.title.toLowerCase()===requested.title.toLowerCase()&&x.track===requested.track);if(prior)requested=prior;
-      if(requested.id.includes(":custom-")&&!s.custom.some(t=>t.id===requested.id))s={...s,custom:[...s.custom,requested]};
-      const previous=s.records.find(r=>r.target.id===requested.id);
+    if(requested.length){
+     for(let i=0;i<requested.length;i++){
+      let current=requested[i];const prior=s.custom.find(x=>x.title.toLowerCase()===current.title.toLowerCase()&&x.track===current.track);if(prior)current=requested[i]=prior;
+      if(current.id.includes(":custom-")&&!s.custom.some(t=>t.id===current.id))s={...s,custom:[...s.custom,current]};
+      const previous=s.records.find(r=>r.target.id===current.id);
       if(previous?.state==="note")throw Error("This target is a saved private note; it will not be sent to a public source.");
-      if(previous?.state!=="note"){const row={target:requested,state:previous?.state||"retry",attempts:previous?.attempts||0,nextDue:0,updated:stamp(),detail:"Prioritized by user.",...(previous?.source?{source:previous.source}:{}),...(previous?.review?{review:previous.review}:{})};s={...s,records:[...s.records.filter(r=>r.target.id!==requested.id),row]}}
+      if(previous?.state!=="note"){const row={target:current,state:previous?.state||"retry",attempts:previous?.attempts||0,nextDue:0,updated:stamp(),detail:"Prioritized by user.",...(previous?.source?{source:previous.source}:{}),...(previous?.review?{review:previous.review}:{})};s={...s,records:[...s.records.filter(r=>r.target.id!==current.id),row]}}
+     }
     }
     // Reserve a shared minimum cooldown before issuing any request.
     if(s.cooldownUntil>Date.now())return s;
-    rows=directedOnly?(requested?[requested]:[]):extras&&root.AidenAdaptiveCore?root.AidenAdaptiveCore.choose(curriculum,s,extras):C.choose(curriculum,s,1);
-    if(requested&&!directedOnly&&!rows.some(t=>t.id===requested.id)){rows=rows.filter(t=>t.track!==requested.track);rows.push(requested)}
+    rows=directedOnly?requested:extras&&root.AidenAdaptiveCore?root.AidenAdaptiveCore.choose(curriculum,s,extras):C.choose(curriculum,s,1);
+    if(requested.length&&!directedOnly){const tracks=new Set(requested.map(t=>t.track));rows=rows.filter(t=>!tracks.has(t.track));rows.push(...requested)}
     if(!rows.length)return s;
     reserved=true;return {...s,cooldownUntil:Date.now()+C.MIN};
    });
-   if(!rows.length)return answer(requested?"Queued “"+requested.name+"”. "+(currentWait()?"Public source cooldown: "+currentWait()+" seconds. Ask to run a learning round again after the wait, or start continuous learning.":"No due targets."):currentWait()?"Public source cooldown: "+currentWait()+" seconds. No new request was sent.":"All current targets are awaiting their next review.");
+   if(!rows.length)return answer(requested.length?"Queued “"+requested.map(t=>t.name).join(", ")+"”. "+(currentWait()?"Public source cooldown: "+currentWait()+" seconds. Ask to run a learning round again after the wait, or start continuous learning.":"No due targets."):currentWait()?"Public source cooldown: "+currentWait()+" seconds. No new request was sent.":"All current targets are awaiting their next review.");
    status="Retrieving "+rows.length+" targets across "+new Set(rows.map(t=>t.track)).size+" tracks";update();
    timer=setTimeout(()=>{timedOut=true;controller?.abort()},30000);
    const results=await C.fetchBatch(rows,{signal});if(signal.aborted)throw Error("Learning stopped.");
    data=await db.update(s=>C.apply(s,results));const good=results.filter(x=>x.source);
    status=good.length+" / "+rows.length+" public references retrieved";
    const found=results.filter(x=>x.source).map(x=>data.records.find(r=>r.target.id===x.target.id)).filter(Boolean);
-   return {...answer((requested?"Requested topic: "+requested.name+". ":"")+status+" across "+new Set(rows.map(t=>t.track)).size+" track"+(new Set(rows.map(t=>t.track)).size===1?"":"s")+". "+(requested&&!good.some(x=>x.target.id===requested.id)?"No matching unambiguous reference for the requested title was retrieved. ":"")+"Saved on this device; retrieved sources are not independently verified and model weights are unchanged.",requested?[...found.filter(x=>x.target.id===requested.id),...found.filter(x=>x.target.id!==requested.id)].slice(0,3):found.slice(0,3)),...(requested?{topic:requested.name}:{})};
+   const ids=new Set(requested.map(t=>t.id)),missed=requested.filter(t=>!good.some(x=>x.target.id===t.id)),selected=requested.length?[...found.filter(x=>ids.has(x.target.id)),...found.filter(x=>!ids.has(x.target.id))].slice(0,requested.length>1?4:3):found.slice(0,3);
+   return {...answer((requested.length?(requested.length===1?"Requested topic: ":"Requested topics: ")+requested.map(t=>t.name).join(", ")+". ":"")+status+" across "+new Set(rows.map(t=>t.track)).size+" track"+(new Set(rows.map(t=>t.track)).size===1?"":"s")+". "+(missed.length?"No matching unambiguous reference retrieved for: "+missed.map(t=>t.name).join(", ")+". ":"")+"Saved on this device; retrieved sources are not independently verified and model weights are unchanged.",selected),...(requested.length?{topic:requested.map(t=>t.name).join(", ")}:{})};
   }catch(e){
    if(reserved&&(timedOut||!signal.aborted)){
     const detail=timedOut?"Public reference request timed out.":e instanceof C.SourceError?e.message:e instanceof TypeError?"Public source could not be reached (network or browser policy).":e.message;
@@ -103,6 +106,17 @@
  function exactRows(term){const key=normalize(term).toLowerCase();return data.records.filter(r=>r.source&&[r.target.name,r.target.title,r.source.title].some(x=>x.toLowerCase()===key)).slice(0,3)}
  async function route(q){
   const text=q.trim().replace(/[.!?]+$/,"");let m;
+  if((m=text.match(/^(?:learn|study) (?:topics|languages)\s*:\s*(.+)$/i))){
+   const terms=m[1].split(",").map(t=>normalize(t)).filter(Boolean);
+   if(terms.length<2||terms.length>4)return answer("List two to four public topics separated by commas. Example: Learn languages: Guyanese Creole, Spanish, Japanese");
+   const safe=terms.map(t=>root.AidenPublicSearch.clean(t));
+   if(!confirm("Retrieve these public titles together with due targets from the other eligible tracks? Up to eleven total titles in one request.\n\n"+safe.join(", ")))return answer("Learning cancelled.");
+   return round(safe);
+  }
+  if(/^(?:show(?: me)? (?:your )?language coverage|how many languages have you learned)$/i.test(text)){
+   await ensure();const h=C.totals(curriculum,data).find(x=>x.id==="human"),rows=data.records.filter(r=>r.target.track==="human"&&r.source?.kind==="wiki").sort((a,b)=>Date.parse(b.updated)-Date.parse(a.updated));
+   return answer("Human-language reference coverage: "+h.retrieved+" / "+h.total+" target records retrieved; "+h.starter+" starter references. This measures indexed language articles, not proficiency. Recent retrieved targets: "+(rows.slice(0,8).map(r=>r.target.name).join(", ")||"none")+". Use Learn languages: Guyanese Creole, Spanish, Japanese to request several together.",rows.slice(0,4));
+  }
   if(/^(?:please )?(?:stop|pause|cancel) (?:continuous |background |all )?learning$/i.test(text))return stop();
   if(/^(?:please )?(?:start|resume|enable) (?:continuous |background |independent )?learning(?: (?:across all subjects|everything))?$/i.test(text)||/^(?:(?:i want you to|can you|could you) )?(?:learn|study) everything(?: simultaneously)?$/i.test(text))return start();
   if(/^(?:please )?(?:(?:run|start) (?:a |one )?(?:learning|study) round|learn across all subjects|learn all subjects)$/i.test(text)){if(!consent())return answer("Learning cancelled.");return round()}

@@ -31,7 +31,7 @@ self.onmessage=async ({data})=>{
    if(typeof probe.choices?.[0]?.message?.content!=="string"||!probe.choices[0].message.content.trim())throw Error("The startup test returned no text.");
    engine=candidate;history=[];emit(id,"ready",{model});
   }else if(type==="reset"){
-   if(!engine)throw Error("Browser model is not loaded.");history=[];emit(id,"reset",{model});
+   if(!engine)throw Error("Browser model is not loaded.");const turns=data.turns||[];if(!Array.isArray(turns)||turns.length>8||turns.length%2||turns.some((t,i)=>!t||t.role!==(i%2?"assistant":"user")||typeof t.content!=="string"||t.content.length>(i%2?4000:800)))throw Error("Invalid restored conversation.");history=turns.map(t=>({role:t.role,content:t.content}));emit(id,"reset",{model});
   }else if(type==="code"){
    if(!engine)throw Error("Browser model is not loaded.");
    const {question,language}=data;
