@@ -3,42 +3,62 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-daeaezVoS9WIM/UcGFy9gvEyUNEAFXy3+x29P5siGVg='; img-src 'self' data: blob:; connect-src 'self' https://en.wikipedia.org; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Aiden Aether 5.4 — Reflective Intelligence</title>
-<link rel="stylesheet" href="./style.css?v=5.4">
+<title>Aiden Aether 5.6 — Unified Workspace</title>
+<link rel="stylesheet" href="./style.css?v=5.6">
 </head>
 <body>
-<header class="top"><div class="brand"><span class="mark" aria-hidden="true">A</span><div><strong>Aiden Aether</strong><small>5.4 · Reflective Intelligence</small></div></div><span id="provider">Local tools</span></header>
+<div class="app-shell">
+<aside id="sidebar" class="sidebar" aria-label="Chats">
+  <div class="brand"><span class="mark" aria-hidden="true">A</span><div><strong>Aiden Aether</strong><small>Personal workspace</small></div><button id="sidebarClose" class="icon-button" type="button" aria-label="Close sidebar">×</button></div>
+  <button id="newChat" type="button" class="new-chat"><span aria-hidden="true">＋</span> New chat</button>
+  <button id="searchChats" type="button" class="nav-action"><span aria-hidden="true">⌕</span> Search chats</button>
+  <div id="searchArea" hidden><label class="visually-hidden" for="chatSearch">Find conversations</label><input id="chatSearch" type="search" placeholder="Find a conversation…" maxlength="120"></div>
+  <div class="history-head"><h2>Conversations</h2><button id="archiveView" type="button" class="bare">Archived</button></div>
+  <div id="chatList" class="chat-list" aria-label="Conversation history"></div>
+  <div class="sidebar-bottom"><small id="sideStorage">Session history</small><button id="settingsOpen" class="nav-action" type="button"><span aria-hidden="true">⚙</span> Settings</button></div>
+</aside>
+<button id="sidebarShade" type="button" aria-label="Close sidebar" hidden></button>
 <main class="workspace">
-
-<section class="conversation" aria-label="Conversation"><div class="heading"><div><h1>Conversation</h1><small class="heading-sub">Conversation · learning · creation</small></div><button id="newChat" class="quiet" type="button">New chat</button></div>
-<div class="controls">
-<div class="actions"><label>Browser model <select id="browserModelChoice"><option value="compact">Compact · 0.5B</option><option value="balanced">Balanced · 1.5B</option></select></label><button id="browserModelLoad" type="button">Load browser AI</button><button id="browserModelServer" type="button" class="quiet" hidden>Stop browser AI</button><input type="checkbox" id="browserModelRemember" hidden disabled></div>
-<small id="browserModelStatus" role="status">Local tools work without a language model. Optional Qwen downloads to your device.</small>
-<details class="engine-settings">
-<summary>Engines, memory &amp; backups</summary>
-<div class="engine-grid">
-<section><h3>Knowledge &amp; learning</h3><small id="knowledgeStatus" role="status">Opening library…</small><button id="learningToggle" type="button" class="quiet" disabled>Start learning</button><div class="import-tools"><label>Import prior Knowledge Hub JSON<input type="file" id="knowledgeImport" accept=".json,application/json" disabled></label><button id="knowledgeExport" type="button" class="quiet" disabled>Export knowledge</button></div></section>
-<section><h3>Programming workspace</h3><small id="developerStatus" role="status">Opening code workspace…</small><div class="import-tools"><label>Import Developer Engine backup<input type="file" id="developerImport" accept=".json,application/json" disabled></label><button type="button" id="developerExport" class="quiet" disabled>Export developer backup</button><label>Import text source files<input type="file" id="sourceImport" multiple></label><label>Import test cases JSON<input id="testImport" type="file" accept=".json,application/json"></label></div></section>
-<section><h3>Memory &amp; speech</h3><div class="actions"><label><input type="checkbox" id="browserDeviceMemory"> Use device memory</label><button id="browserMemoryClear" class="quiet" type="button" disabled>Clear memory</button></div><small id="browserWorkspaceStatus" role="status">Opening device notes…</small><label><input id="speak" type="checkbox"> Speak text replies</label><div class="chat-history-settings"><label><input id="historyToggle" type="checkbox" disabled> Keep recent chat text on this device</label><small id="historyStatus" role="status">Opening conversation history…</small><button type="button" class="quiet" id="historyClear" disabled>Clear saved chat</button></div></section>
-<section><h3>Operational self-model</h3><small id="selfStatus" role="status">Opening operational metrics…</small><button id="selfClear" type="button" class="quiet" disabled>Reset operational metrics</button><small>Measured activity and feedback, not consciousness or model training. No message content is stored by this feature.</small></section><section><h3>Goals &amp; corrections</h3><small id="goalStatus" role="status">Opening goal ledger…</small><button id="goalClear" type="button" class="quiet" disabled>Clear goals and assessments</button><small id="correctionStatus" role="status">Opening correction memory…</small><button id="correctionClear" type="button" class="quiet" disabled>Clear saved corrections</button><small>Corrections are explicitly saved, unencrypted and user-provided.</small></section><section><h3>Image engine</h3><small id="browserImageStatus" role="status">Vision 2 and local illustration</small><small>Eight trained scene types. No photorealistic general image model.</small></section>
-</div><small>Device storage is not encrypted. Avoid confidential material in research, imports or saved chat.</small></details></div>
-<div id="messages" role="log" aria-live="polite"><div class="welcome"><h2>How can I help?</h2><p>Ask anything, or tell me what you want to create or learn.</p></div></div>
-<form id="chatForm"><label for="question" class="visually-hidden">Message</label><textarea id="question" maxlength="800" rows="3" placeholder="Ask Aiden anything…" required></textarea><div class="compose"><span id="presence" role="status">Ready</span><button id="stopGeneration" class="quiet stop-action" type="button" hidden disabled>Stop</button><button class="quiet" id="image" type="button">Generate image</button><button id="send" type="submit">Send</button></div></form>
-</section></main><p id="notice" role="status"></p>
-<script src="./device_store.js?v=5.4"></script>
-<script src="./browser_images.js?v=5.4"></script>
-<script src="./vision-mini.js?v=5.4"></script>
-<script src="./vision2.js?v=5.4"></script>
-<script src="./browser_workspace.js?v=5.4"></script>
-<script src="./browser_code.js?v=5.4"></script>
-<script src="./browser_chat.js?v=5.4"></script>
-<script src="./knowledge_pack.js?v=5.4"></script>
-<script src="./knowledge_core.js?v=5.4"></script><script src="./public_search.js?v=5.4"></script>
-<script src="./knowledge.js?v=5.4"></script>
-<script src="./safe-js.js?v=5.4"></script>
-<script src="./developer_core.js?v=5.4"></script>
-<script src="./zip.js?v=5.4"></script>
-<script src="./developer.js?v=5.4"></script>
-<script src="./gallery.js?v=5.4"></script>
-<script src="./request_router.js?v=5.4"></script><script src="./history.js?v=5.4"></script><script src="./self_model.js?v=5.4"></script><script src="./message_ui.js?v=5.4"></script><script src="./adaptive_policy.js?v=5.4"></script><script src="./evidence.js?v=5.4"></script><script src="./goals.js?v=5.4"></script><script src="./corrections.js?v=5.4"></script><script src="./grounding.js?v=5.4"></script><script src="./reasoning.js?v=5.4"></script><script src="./page.js?v=5.4"></script>
+<section class="conversation" aria-label="Conversation">
+<header class="top"><div class="top-left"><button id="sidebarToggle" type="button" class="icon-button" aria-label="Toggle chat sidebar" title="Toggle chat sidebar"><span class="sidebar-icon" aria-hidden="true"></span></button><div><h1>Aiden Aether</h1><small id="chatTitle">New conversation</small></div></div><button id="modelStatusButton" class="model-status" type="button" title="Configure the local model"><span class="status-dot" aria-hidden="true"></span><span id="provider">Local tools</span><span aria-hidden="true">⌄</span></button></header>
+<div id="messages" role="log" aria-live="polite" aria-label="Chat messages"></div>
+<div class="composer-region">
+<form id="chatForm"><label for="question" class="visually-hidden">Message</label><textarea id="question" maxlength="800" rows="2" placeholder="Ask Aiden anything…" required></textarea>
+<div id="attachmentChip" class="attachment-chip" hidden><span id="attachmentName"></span><button id="removeAttachment" class="bare" type="button">Remove</button></div>
+<div class="compose"><button id="attachFile" class="icon-button attach" type="button" title="Attach a text or code file" aria-label="Attach a text or code file">＋</button><input id="fileAttachment" type="file" accept=".txt,.md,.csv,.json,.js,.py,.html,.css,.xml,.yaml,.yml,.log,text/plain" hidden><span id="presence" role="status">Ready</span><button id="stopGeneration" class="quiet stop-action" type="button" hidden disabled>Stop</button><button id="image" type="button" hidden>Generate image</button><button id="send" type="submit" class="send-button" aria-label="Send message">Send <span aria-hidden="true">↑</span></button></div></form>
+<div class="composer-note">Aiden can make mistakes. Check important information.</div>
+</div>
+</section></main></div>
+<div id="settingsOverlay" class="settings-overlay" hidden>
+<section id="settingsDialog" class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+<header class="settings-header"><div><h2 id="settingsTitle">Settings</h2><small>Manage Aiden on this device.</small></div><button id="settingsClose" type="button" class="icon-button" aria-label="Close settings">×</button></header>
+<div class="settings-layout">
+<nav class="settings-nav" aria-label="Settings categories"><button id="tabGeneral" type="button">General</button><button id="tabConversation" type="button">Conversation &amp; model</button><button id="tabPersonal" type="button">Personalization</button><button id="tabLearning" type="button">Learning &amp; tasks</button><button id="tabData" type="button">Data controls</button><button id="tabDeveloper" type="button">Development</button><button id="tabImages" type="button">Image creation</button></nav>
+<div class="settings-content">
+<section id="panelGeneral" class="settings-panel"><h3>General</h3><div class="setting-row"><div><label for="themeChoice">Appearance</label><small>Choose how your workspace looks.</small></div><select id="themeChoice"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div><div class="setting-row"><div><label for="speak">Speak replies</label><small>Uses available browser voices.</small></div><input id="speak" type="checkbox"></div><h3>About Aiden</h3><p>Aiden Aether 5.6 · Unified Workspace</p><small>One chat for all built-in tools. Browser AI is optional and uses the device's resources.</small></section>
+<section id="panelConversation" class="settings-panel" hidden><h3>Conversation &amp; model</h3><div class="setting-row"><label for="browserModelChoice">Browser model</label><select id="browserModelChoice"><option value="compact">Compact · 0.5B</option><option value="balanced">Balanced · 1.5B</option></select></div><div class="actions"><button id="browserModelLoad" type="button">Load browser AI</button><button id="browserModelServer" type="button" class="quiet" hidden>Stop browser AI</button><input type="checkbox" id="browserModelRemember" hidden disabled></div><small id="browserModelStatus" role="status">Local tools work without a language model. Optional Qwen downloads to your device.</small><p class="setting-help">General conversation and custom source drafting use the optional local text model. The model needs a compatible browser and may download large files. No automatic cloud inference fallback.</p></section>
+<section id="panelPersonal" class="settings-panel" hidden><h3>Personalization</h3><div class="setting-row"><label for="browserDeviceMemory">Use device memory</label><input type="checkbox" id="browserDeviceMemory"></div><small id="browserWorkspaceStatus" role="status">Opening device notes…</small><button id="browserMemoryClear" class="quiet" type="button" disabled>Clear memory</button><h3>Corrections</h3><small id="correctionStatus" role="status">Opening correction memory…</small><button id="correctionClear" type="button" class="quiet" disabled>Clear saved corrections</button><h3>Measured self-model</h3><small id="selfStatus" role="status">Opening operational metrics…</small><button id="selfClear" type="button" class="quiet" disabled>Reset operational metrics</button><small>Operational measurements and feedback, not consciousness or model training.</small></section>
+<section id="panelLearning" class="settings-panel" hidden><h3>Learning &amp; tasks</h3><small id="knowledgeStatus" role="status">Opening library…</small><button id="learningToggle" type="button" class="quiet" disabled>Start learning</button><h3>Goals &amp; assessments</h3><small id="goalStatus" role="status">Opening goal ledger…</small><button id="goalClear" type="button" class="quiet" disabled>Clear goals and assessments</button><h3>Task workflows</h3><small id="taskStatus" role="status">Opening task ledger…</small><button id="taskClear" type="button" class="quiet" disabled>Clear task plans and reports</button><small>Learning runs with the page open; task plans run when requested.</small></section>
+<section id="panelData" class="settings-panel" hidden><h3>Data controls</h3><div class="setting-row"><label for="historyToggle">Save conversations on this device</label><input id="historyToggle" type="checkbox" disabled></div><small id="historyStatus" role="status">Opening conversation history…</small><button type="button" class="quiet" id="historyClear" disabled>Delete all conversations</button><h3>Knowledge backup</h3><div class="import-tools"><label>Import Knowledge Hub JSON<input type="file" id="knowledgeImport" accept=".json,application/json" disabled></label><button id="knowledgeExport" type="button" class="quiet" disabled>Export knowledge</button></div><h3>Developer backup</h3><div class="import-tools"><label>Import Developer Engine backup<input type="file" id="developerImport" accept=".json,application/json" disabled></label><button type="button" id="developerExport" class="quiet" disabled>Export developer backup</button></div><small>Saved conversation text, memory and knowledge are not encrypted. Avoid storing confidential information on shared devices.</small></section>
+<section id="panelDeveloper" class="settings-panel" hidden><h3>Development</h3><small id="developerStatus" role="status">Opening code workspace…</small><div class="import-tools"><label>Import text source files<input type="file" id="sourceImport" multiple></label><label>Import test cases JSON<input id="testImport" type="file" accept=".json,application/json"></label></div><p class="setting-help">Ask Aiden to write, review, test or improve code in the main conversation. Updates use tested drafts and explicit checkpoint approval, not silent deployment.</p></section>
+<section id="panelImages" class="settings-panel" hidden><h3>Image creation</h3><small id="browserImageStatus" role="status">Vision 2 and local illustration</small><p>Generate and revise supported landscapes in the chat. Ask Aiden to save an image or show your saved images. Eight trained scene types are available; this is not a general photorealistic model.</p></section>
+</div></div>
+</section></div>
+<p id="notice" role="status"></p>
+<script src="./device_store.js?v=5.6"></script>
+<script src="./browser_images.js?v=5.6"></script>
+<script src="./vision-mini.js?v=5.6"></script>
+<script src="./vision2.js?v=5.6"></script>
+<script src="./browser_workspace.js?v=5.6"></script>
+<script src="./browser_code.js?v=5.6"></script>
+<script src="./browser_chat.js?v=5.6"></script>
+<script src="./knowledge_pack.js?v=5.6"></script>
+<script src="./knowledge_core.js?v=5.6"></script><script src="./public_search.js?v=5.6"></script>
+<script src="./knowledge.js?v=5.6"></script>
+<script src="./safe-js.js?v=5.6"></script>
+<script src="./developer_core.js?v=5.6"></script>
+<script src="./zip.js?v=5.6"></script>
+<script src="./developer.js?v=5.6"></script>
+<script src="./gallery.js?v=5.6"></script>
+<script src="./request_router.js?v=5.6"></script><script src="./history.js?v=5.6"></script><script src="./self_model.js?v=5.6"></script><script src="./message_ui.js?v=5.6"></script><script src="./adaptive_policy.js?v=5.6"></script><script src="./evidence.js?v=5.6"></script><script src="./goals.js?v=5.6"></script><script src="./corrections.js?v=5.6"></script><script src="./grounding.js?v=5.6"></script><script src="./reasoning.js?v=5.6"></script><script src="./knowledge_graph.js?v=5.6"></script><script src="./tasks.js?v=5.6"></script><script src="./recall.js?v=5.6"></script><script src="./challenges.js?v=5.6"></script><script src="./interface.js?v=5.6"></script><script src="./page.js?v=5.6"></script>
 </body></html>

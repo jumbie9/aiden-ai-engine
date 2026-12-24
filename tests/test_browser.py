@@ -51,9 +51,12 @@ try:
         ask("Improve the calculator division by zero","Candidate tests: 5/5")
         ask("Approve tested checkpoint","Checkpoint approved")
         ask("Restore previous version","Restored Starter calculator")
-        page.locator(".engine-settings summary").first.click()
+        page.locator("#settingsOpen").click()
+        page.locator("#tabPersonal").click()
         page.locator("#browserDeviceMemory").check()
+        page.locator("#tabData").click()
         page.locator("#historyToggle").check()
+        page.locator("#settingsClose").click()
         ask("Remember my name is Rohan","Saved to memory")
         page.reload()
         page.wait_for_function("window.AidenKnowledge?.ready() && window.AidenDeveloper?.ready()")
@@ -65,6 +68,12 @@ try:
         with page.expect_download() as result:
             ask("Export approved code zip","Source ZIP exported")
         assert result.value.suggested_filename.endswith(".zip")
+        page.locator("#newChat").click()
+        assert page.locator(".bubble").count()==0
+        ask("Calculate 15+4","19")
+        assert page.locator(".chat-select").count()>=2
+        page.locator(".chat-select").last.click()
+        page.wait_for_function("document.querySelectorAll('.bubble').length > 2")
         page.screenshot(path="/tmp/aiden-unified-browser.png")
         page.set_viewport_size({"width":390,"height":844})
         assert page.locator("body").evaluate("(el)=>el.scrollWidth <= innerWidth+1"),"Horizontal overflow on mobile"
