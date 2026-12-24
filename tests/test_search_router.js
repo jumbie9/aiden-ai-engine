@@ -1,0 +1,25 @@
+const assert=require("node:assert/strict"),crypto=require("node:crypto");
+globalThis.crypto??=crypto.webcrypto;
+require("../knowledge_pack.js");require("../knowledge_core.js");
+const S=require("../public_search.js"),R=require("../request_router.js");
+const page=(title,i,extra={})=>({title,index:i,ns:0,pageid:100+i,revisions:[{revid:1000+i,timestamp:"2026-12-20T00:00:00Z"}],extract:"Synthetic response fixture for "+title+". This excerpt is deliberately artificial for automated testing.",...extra});
+(async()=>{
+ const u=new URL(S.url("history of Guyanese Creole"));assert.equal(u.origin,"https://en.wikipedia.org");assert.equal(u.searchParams.get("generator"),"search");assert.equal(u.searchParams.get("gsrsearch"),"history of Guyanese Creole");assert.equal(u.searchParams.get("gsrlimit"),"4");assert.equal(u.searchParams.get("origin"),"*");
+ for(const bad of ["api key ABC","my address 123","me@example.com","https://private.example","a|b",""])assert.throws(()=>S.url(bad));
+ const response={query:{pages:[page("Second",2),page("First",1),page("Ambiguous",3,{pageprops:{disambiguation:""}}),page("Invalid",4,{revisions:[]})]}};
+ const rows=S.parse(response);assert.deepEqual(rows.map(x=>x.title),["First","Second"]);assert.equal(rows[0].source.url,"https://en.wikipedia.org/w/index.php?oldid=1001");assert.deepEqual(S.parse({batchcomplete:true}),[]);assert.throws(()=>S.parse({query:{pages:Array.from({length:5},(_,i)=>page("Too many"+i,i))}}));
+ const fetched=await S.fetchSearch("example",{fetcher:async(url,opts)=>{assert.equal(opts.credentials,"omit");assert.equal(opts.redirect,"error");return {ok:true,status:200,text:async()=>JSON.stringify(response)}}});assert.equal(fetched.length,2);
+ await assert.rejects(S.fetchSearch("example",{fetcher:async()=>({status:429,ok:false,headers:{get:()=>"900"}})}),e=>e.delay===900000);
+ await assert.rejects(S.fetchSearch("example",{fetcher:async()=>({status:200,ok:true,text:async()=>JSON.stringify({error:{code:"maxlag"}})})}),/pause/);
+ assert.equal(R.normalize("Aiden, could you please genreate an iamge of a tree"),"generate an image of a tree");
+ assert.deepEqual(R.split("Generate a neural image of a lake at dusk and save it"),["Generate a neural image of a lake at dusk","save it"]);
+ assert.deepEqual(R.split("Write a Python program that prints then processes text"),["Write a Python program that prints then processes text"]);
+ assert.equal(R.followup("make it nighttime",{kind:"image",spec:{subject:"tree",time:"day",weather:"cloudy"}}).text,"Generate a neural image of a tree at night under cloudy skies");
+ assert.equal(R.followup("Make it dark",{kind:"website",spec:{kind:"hello",title:"Hello World",theme:"light"}}).spec.theme,"dark");
+ assert.equal(R.followup("show me the second source",{kind:"knowledge",sources:rows}).rows[0].source.title,"Second");
+ assert.equal(R.followup("save it",null).action,"message");
+ assert.equal(R.followup("approve it",{kind:"developer"}).text,"Approve tested checkpoint");
+ assert.equal(R.followup("research that",{kind:"knowledge",topic:"Guyanese Creole",sources:rows}).text,"Research Guyanese Creole");
+ assert.match(R.digest(rows),/Extractive summary/);
+ console.log("PASS: public full-text query, limited page count, ordered revision links, disambiguation filtering, privacy input checks, rate-limit backoff, bounded contextual intents, ambiguity checks and extractive digest.");
+})().catch(e=>{console.error(e);process.exitCode=1});

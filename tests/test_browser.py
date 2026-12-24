@@ -19,9 +19,10 @@ try:
         page.on("dialog",lambda dialog:dialog.accept())
         page.on("pageerror",lambda error:errors.append(str(error)))
         def wiki(route):
-            titles=urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)["titles"][0].split("|")
+            params=urllib.parse.parse_qs(urllib.parse.urlparse(route.request.url).query)
+            titles=["Elephant","African elephant","Asian elephant"] if "gsrsearch" in params else params["titles"][0].split("|")
             requests.append(titles)
-            payload={"query":{"pages":[{"title":title,"ns":0,"pageid":100+i,"revisions":[{"revid":200+i,"timestamp":"2026-12-20T00:00:00Z"}],"extract":f"Synthetic browser test reference for {title}. This is a local test fixture, not retrieved evidence."} for i,title in enumerate(titles)]}}
+            payload={"query":{"pages":[{"title":title,"index":i+1,"ns":0,"pageid":100+i,"revisions":[{"revid":200+i,"timestamp":"2026-12-20T00:00:00Z"}],"extract":f"Synthetic browser test reference for {title}. This is a local test fixture, not retrieved evidence."} for i,title in enumerate(titles)]}}
             route.fulfill(status=200,headers={"access-control-allow-origin":"*","content-type":"application/json"},body=json.dumps(payload))
         page.route("https://en.wikipedia.org/**",wiki)
         page.goto(base)
@@ -44,16 +45,19 @@ try:
         img=a.locator("img")
         img.wait_for()
         assert img.evaluate("(e) => e.complete && e.naturalWidth===768 && e.naturalHeight===768")
-        ask("Save this image","Saved on this device")
+        ask("Make it at night","locally generated neural landscape")
+        ask("Save it","Saved on this device")
         ask("Show saved images","Vision 2")
         ask("Improve the calculator division by zero","Candidate tests: 5/5")
         ask("Approve tested checkpoint","Checkpoint approved")
         ask("Restore previous version","Restored Starter calculator")
         page.locator(".engine-settings summary").first.click()
         page.locator("#browserDeviceMemory").check()
+        page.locator("#historyToggle").check()
         ask("Remember my name is Rohan","Saved to memory")
         page.reload()
         page.wait_for_function("window.AidenKnowledge?.ready() && window.AidenDeveloper?.ready()")
+        assert page.locator(".bubble").count()>=2
         ask("What is my name?","Rohan")
         ask("Show saved images","Vision 2")
         ask("Show version history","Restored Starter calculator")
