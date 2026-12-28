@@ -47,8 +47,8 @@ async function chatReply(q,grounded=null){
  const review=rows.length?AidenEvidenceCore.compare(rows,grounded.topic):null;
  stage(rows.length?"Generating a local reply with saved evidence…":"Generating a local reply…","model");let partial="",streamed=null;
  try{
-  const r=await AidenBrowserChat.reply(q,delta=>{if(!streamed)streamed=beginStream();partial+=delta;streamed.messageBody.textContent=partial;scroll()},refs);
-  const text=r.stopped?(r.answer||partial||"")+(r.answer||partial?"\n\n[Generation stopped; partial reply.]":"Generation stopped before text was produced."):r.answer+(r.finish==="length"?"\n\n[Response reached the local generation limit. Ask me to elaborate on a specific point.]":"");
+  const r=await AidenBrowserChat.reply(q,delta=>{if(!streamed)streamed=beginStream();partial+=delta;streamed.messageBody.className="message-body formatted";AidenMessageUI.format(streamed.messageBody,partial);scroll()},refs);
+  const text=r.stopped?(r.answer||partial||"")+(r.answer||partial?"\n\n[Generation stopped; partial reply.]":"Generation stopped before text was produced."):r.answer+(r.finish==="length"?"\n\n[Response reached the local generation limit. Ask me to continue or elaborate on a specific point.]":"");
   result({...r,answer:text,tool:"chat",outcome:r.stopped?"stopped":"response",...(rows.length?{sources:rows,topic:grounded.topic,context:review.context}: {})},streamed,()=>{if(busy)return;$("question").value=grounded?"Reason using saved knowledge: "+grounded.topic:q;send()});
  }catch(e){
   const stopped=e.name==="AbortError"||stopRequested;
