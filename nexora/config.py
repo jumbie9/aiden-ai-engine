@@ -1,9 +1,9 @@
 from pathlib import Path
-import os, secrets
+import os, secrets, json
 for _k,_v in list(os.environ.items()):
     if _k.startswith("AETHER_"):
         os.environ["NEXORA_"+_k[7:]]=_v
-VERSION = "4.16"
+VERSION = json.loads((Path(__file__).resolve().parents[1]/"release.json").read_text())["version"]
 PROFILE = os.getenv("NEXORA_PROFILE", "local").lower()
 if PROFILE not in {"local", "cloud"}: raise RuntimeError("AETHER_PROFILE must be local or cloud")
 CLOUD = PROFILE == "cloud"
@@ -28,7 +28,8 @@ def secret():
     return p.read_text().strip()
 PASSWORD = secret()
 PROVIDER = os.getenv("NEXORA_PROVIDER", "openrouter" if CLOUD else "ollama")
-if CLOUD and PROVIDER != "openrouter": raise RuntimeError("Cloud profile requires AETHER_PROVIDER=openrouter")
+if PROVIDER not in {"openrouter","browser","ollama","native"}: raise RuntimeError("Unknown AETHER_PROVIDER")
+if CLOUD and PROVIDER not in {"openrouter","browser"}: raise RuntimeError("Cloud profile supports openrouter or browser; native and Ollama require a local host")
 MODEL = os.getenv("NEXORA_MODEL", "qwen2.5:7b" if PROVIDER=="ollama" else "qwen-1.5b" if PROVIDER=="native" else "openrouter/free" if PROVIDER=="openrouter" and CLOUD else "")
 OLLAMA = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 ONLINE = os.getenv("NEXORA_WEB", "1") == "1"

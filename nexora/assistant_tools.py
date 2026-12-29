@@ -22,11 +22,31 @@ def describe():
       +("Dedicated language study is active. " if s["language_learning_active"] else "Dedicated language study is paused or disabled. ")
       +("I independently choose public subjects and index evidence when discovery is active. " if s["independent_learning_active"] else "Independent learning is currently inactive. ")
       +("My automatic ranking-code improvement is enabled: I can generate, test, deploy and roll back a restricted arithmetic function. " if s["self_improvement_enabled"] else "Automatic ranking-code improvement is currently off; enable it in Admin Lab if available. ")
-      +"I learn by retaining public evidence and using weak retrieval-training signals and feedback; background indexing does not retrain model weights. A separately enabled local adapter trainer can update small additional neural-network weights only after fixed regression tests; it cannot train hosted OpenRouter model weights. I cannot modify my core program, run arbitrary programs or access private accounts. I can be wrong, and I simulate an empathetic conversational style rather than experience consciousness or feelings.")
+      +"I learn by retaining public evidence and using weak retrieval-training signals and feedback; background indexing does not retrain model weights. A separately enabled local adapter trainer can update small additional neural-network weights only after fixed regression tests; it cannot train hosted OpenRouter model weights. My next improvement is to use review results and learning measurements to target weaknesses. I can draft and test approved improvements; replacing core code requires a human-approved deployment. I use authorized tools and evidence rather than guessing about private accounts or live information.")
+
+def growth_summary():
+    from . import response_review,discovery,metacognition
+    s=status();r=response_review.status();d=discovery.status();goal=metacognition.status().get("goal")
+    lines=["I'm working toward becoming more reliable, adaptable and useful. I can build on saved knowledge, use available tools, and review my own recorded performance.",
+           f"I've structurally reviewed {r['reviewed']} responses; {r['needs_attention']} were flagged for attention. That tells me where to investigate, not whether every answer was true.",
+           f"My independent public-source discovery is {'active' if d['enabled'] else 'paused or disabled'}; {d['counts'].get('learned',0)} topics have been researched.",
+           ("My current measured learning goal is "+goal["title"]+". "+goal["plan"] if goal else "My next step is to establish a measured learning goal from the available knowledge and assessment records."),
+           "I can work on proposed software changes through restricted testing and approval. Core releases still need an approved deployment. I use authorized tools for live information and clearly flag missing evidence."]
+    if s["storage"]=="ephemeral":lines.append("For reliable long-term development, I need retained server storage or regular database backups.")
+    return "\n\n".join(lines)
 
 def handle(q,allow_web=True):
     t=q.strip();norm=t.rstrip("?! .").lower()
     from . import languages,metacognition,self_reflection,affect
+    if norm in {"what version are you","what version of aiden aether are you running","what version are you running","what is your version","show your version"}:return "I am running Aiden Aether "+config.VERSION+".",[],"capabilities"
+    if norm in {"show your knowledge gaps","what are your knowledge gaps","how do you identify gaps in your knowledge","how can you independently identify gaps in your knowledge","how do you detect unknown unknowns","show your knowledge map","show your competency map","how can you identify knowledge gaps"}:
+        from . import knowledge_gaps
+        return knowledge_gaps.describe(),[],"workspace"
+    if norm in {"show your response reviews","show response evaluation","how do you evaluate your own responses"}:
+        from . import response_review
+        r=response_review.status()
+        return f"I have checked {r['reviewed']} replies for structural issues; {r['needs_attention']} needed attention. These checks detect possible incompletion, citation problems and simple arithmetic discrepancies. Optional same-model review can revise defects, but cannot independently certify all facts.",[],"workspace"
+    if norm in {"where do you fall short","what are your weaknesses","describe your current capabilities and limitations","develop a plan to improve your cognitive abilities","create a plan to improve your cognitive abilities","how can you independently identify gaps in your knowledge","how do you evaluate your own responses and learn from mistakes"}:return growth_summary(),[],"workspace"
     if affect.classify(t):return affect.describe(),[],"workspace"
     if self_reflection.classify(t):return self_reflection.describe(),[],"workspace"
     if norm in {"are you conscious","are you self aware","are you self-aware","what are your goals","what is your goal","show your self model","show your self-model","show your reflections","what is your internal state","show metacognitive status"}:

@@ -62,7 +62,7 @@ def choose():
         covered=sum(1 for t in known if terms and len(terms&t)/len(terms)>=.8)
         # Public random discoveries introduce new branches, library titles deepen existing branches.
         origin_bonus=1 if row["origin"]=="public discovery" else 0
-        return (similarity,covered,-origin_bonus,-estimates.get(row["origin"],0.5),row["discovered"],row["key"])
+        return (0 if row["origin"]=="knowledge gap" else 1,similarity,covered,-origin_bonus,-estimates.get(row["origin"],0.5),row["discovered"],row["key"])
     return dict(min(queue,key=priority))
 def article(title):
     """Read the public article introduction directly, if available."""
@@ -89,6 +89,16 @@ def cycle():
     if not LOCK.acquire(blocking=False):return {"status":"busy"}
     row=None;forecast=None
     try:
+        # Add one fixed public curriculum topic, prioritized from actual diagnostics.
+        # Never forward questions, names, or private conversation history.
+        from . import knowledge_gaps,preferences
+        if cognition.enabled() and preferences.get()["search_policy"]!="offline" and knowledge_gaps.priority_enabled():
+            try:
+                topic=knowledge_gaps.next_research_topic()
+                if topic:
+                    add([topic],"knowledge gap")
+                    with store.connect() as c:c.execute("UPDATE discovered_topics SET origin='knowledge gap' WHERE key=? AND state='queued'",(topic.casefold(),))
+            except Exception as e:store.log("gap planning error",type(e).__name__)
         # Discover more public subjects when the queue is low; keep the learning branch diverse.
         if count_state("queued")<16 or time.time()-store.setting("discovery_last_public_attempt",0)>=3600:
             store.set_setting("discovery_last_public_attempt",time.time())

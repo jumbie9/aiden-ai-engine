@@ -101,7 +101,8 @@ def context():
     if not enabled():return {}
     s=status()
     from . import metacognition,self_reflection,affect
-    return {"self_model":metacognition.context(),"reflection_journal":self_reflection.context(),"simulated_affect":affect.context(),"focus": {k:s["focus"][k] for k in ("module","event","detail")} if s["focus"] else None,"snapshot":s["snapshot"],"research_forecasts_resolved":s["trials"],"research_retrieval_successes":s["successes"],"note":"Observed application state, not emotions, thoughts or proof of consciousness."}
+    from . import response_review
+    return {"response_reviews":response_review.status(),"self_model":metacognition.context(),"reflection_journal":self_reflection.context(),"simulated_affect":affect.context(),"focus": {k:s["focus"][k] for k in ("module","event","detail")} if s["focus"] else None,"snapshot":s["snapshot"],"research_forecasts_resolved":s["trials"],"research_retrieval_successes":s["successes"],"note":"Observed application state, not emotions, thoughts or proof of consciousness."}
 def describe():
     s=status();f=s["focus"];r=s["recent_predictions"][0] if s["recent_predictions"] else None
     return ("My experimental cognitive workspace is "+("enabled" if s["enabled"] else "paused")+". "+

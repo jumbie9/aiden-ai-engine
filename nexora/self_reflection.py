@@ -100,7 +100,10 @@ def describe():
     if review:lines.append("My last goal review: "+review["outcome"]+". "+review["reason"])
     if config.STORAGE_MODE=="ephemeral":
         lines.append("My cloud memory may be lost if the database is replaced; backups preserve it.")
+    from . import response_review
+    review_counts=response_review.status()
+    lines.append(f"I have assessed {review_counts['reviewed']} responses for structural issues; {review_counts['needs_attention']} needed attention. My next step is to improve completeness and evidence handling.")
     lines.append(affect.describe())
-    lines.append("This is functional self-monitoring and reflection, not subjective experience or proven consciousness. "
-                 "I can respond empathetically, but I cannot establish that I genuinely feel emotions.")
+    lines.append("My reflection is based on recorded operations, not subjective experience. "
+                 "I can adapt my tone and respond empathetically without claiming genuine feelings or consciousness.")
     return "\n\n".join(lines)
