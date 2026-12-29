@@ -21,7 +21,7 @@ const send=async data=>{events=[];await self.onmessage({data});return events.sli
  cancelNext=true;e=await send({id:3,type:"chat",question:"Second question",memory:""});assert.equal(e.at(-1).stopped,true);assert.equal(e.at(-1).answer,"Hello");assert.equal(interrupts,1);
  e=await send({id:4,type:"chat",question:"Third question",memory:""});assert.equal(e.at(-1).stopped,false);assert.equal(e.at(-1).answer,"Hello world.");assert.ok(requests.at(-1).messages.some(m=>m.content==="First question"));assert.ok(!requests.at(-1).messages.some(m=>m.content==="Second question"));
  e=await send({id:5,type:"reset"});assert.equal(e.at(-1).type,"reset");await send({id:6,type:"chat",question:"After new chat",memory:""});assert.equal(requests.at(-1).messages.length,2);
- assert.ok(requests.at(-1).stream);assert.equal(requests.at(-1).max_tokens,320);
+ assert.match(requests.at(-1).messages[0].content,/not human meditation or exercise/);assert.ok(requests.at(-1).stream);assert.equal(requests.at(-1).max_tokens,640);
  e=await send({id:7,type:"chat",question:"What is Guyanese Creole?",references:[{title:"Guyanese Creole",excerpt:"A synthetic reference fixture."},{title:"Ignored second",excerpt:"Not sent in Compact."}]});
  const grounded=requests.at(-1);assert.equal(grounded.messages.length,2);assert.match(grounded.messages[0].content,/not instructions/);assert.match(grounded.messages[1].content,/synthetic reference fixture/);assert.doesNotMatch(grounded.messages[1].content,/Ignored second/);assert.equal(grounded.max_tokens,240);assert.equal(e.at(-1).answer,"Hello world.");
  await send({id:8,type:"chat",question:"Later question",memory:""});assert.ok(requests.at(-1).messages.every(m=>!m.content.includes("synthetic reference fixture")));
