@@ -14,11 +14,13 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn(config.VERSION,r.text)
             self.assertEqual(c.get("/healthz").json()["version"],config.VERSION)
             self.assertIn(config.VERSION,c.get("/classic",auth=AUTH).text)
-            for name in ("page.js","browser_engine_worker.js","curriculum.json","vision2-lake-v1.i8"):
+            for name in ("page.js","avatar_voice.js","browser_engine_worker.js","curriculum.json","vision2-lake-v1.i8"):
                 self.assertEqual(c.get("/workspace/"+name,auth=AUTH).status_code,200,name)
             for name in ("main.py","release.json","requirements.txt"):
                 self.assertEqual(c.get("/workspace/"+name,auth=AUTH).status_code,404)
             self.assertEqual(c.get("/workspace/page.js").status_code,401)
+            self.assertEqual(c.get("/workspace/avatar_voice.js").status_code,401)
+            self.assertIn('id="avatarCanvas"',r.text)
     def test_reviews_are_structural_and_browser_record_is_opt_in(self):
         with TestClient(app) as c:
             self.assertIn("generation_limit",response_review.assess("unfinished",finish="length")["flags"])
