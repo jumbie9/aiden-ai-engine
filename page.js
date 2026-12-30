@@ -2,8 +2,66 @@
 const $=id=>document.getElementById(id),R=globalThis.AidenRequestRouter;
 let busy=false,noticeTimer,lastContext=null,activeCancel=null,stopRequested=false,activeQuestion="",lastReviewable=null,afterSend=null;
 function notice(text){$("notice").textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$("notice").textContent="",6500)}
-async function api(){throw Error("This standalone edition has no server API.")}
-function refresh(){$("provider").textContent=window.AidenBrowserChat?.label()||"Local tools"}
+const hosted=document.documentElement?.dataset?.aidenStandalone==="false";
+let executionMode=hosted?"server":"device",serverProvider="";
+async function api(path,data,timeout=180000){
+ if(!hosted)throw Error("This standalone edition has no server API.");
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{const r=await fetch("/api/"+path,{credentials:"same-origin",signal:controller.signal,...(data===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json","X-Nexora-Request":"1"},body:JSON.stringify(data)})});const j=await r.json();if(!r.ok)throw Error(typeof j.detail==="string"?j.detail:"Server request failed ("+r.status+").");return j}finally{clearTimeout(timer)}
+}
+function setMode(mode){executionMode=mode;if($("serverMode"))$("serverMode").value=mode;refresh()}
+globalThis.AidenHosted={selectDevice:()=>{if(hosted)setMode("device")},selectServer:()=>{if(hosted)setMode("server")}};
+if(hosted){
+ $("hostedInfo").hidden=false;$("serverModeRow").hidden=false;$("serverModeStatus").hidden=false;
+ $("serverMode").value="server";$("serverMode").onchange=()=>{if(busy){$("serverMode").value=executionMode;return}setMode($("serverMode").value)};
+ $("browserModelRemember").hidden=false;
+ $("serverLearning").hidden=false;
+ let discoveryActive=false,gapActive=false,auditActive=false,lookupActive=false;
+ async function qualityProgress(){
+  const [g,a]=await Promise.all([api("knowledge-gaps"),api("answer-audit")]);
+  gapActive=g.configured;auditActive=a.configured;lookupActive=!!g.lookup_configured;
+  $("gapStatus").textContent=g.tested+" / "+g.total+" samples tested · "+g.failed+" failed · "+g.daily_used+"/"+g.daily_limit+" model calls today. Next public topic: "+(g.next_research_topic||"regular discovery");
+  $("gapDomains").replaceChildren();for(const [name,v] of Object.entries(g.domains)){const p=document.createElement("p");p.textContent=name+": "+v.passed+" passed, "+v.failed+" failed, "+v.untested+" untested, "+v.unavailable+" unavailable";$("gapDomains").append(p)}
+  $("gapLookupToggle").textContent=lookupActive?"Disable automatic gap lookup":"Enable automatic gap lookup";
+  $("gapToggle").textContent=gapActive?"Pause automatic model probes":"Enable automatic model probes";
+  $("auditStatus").textContent=(a.enabled?"Second-pass review active":"Second-pass review off")+" · "+a.daily_used+"/"+a.daily_limit+" additional calls today. Exact arithmetic checks remain available.";
+  $("auditToggle").textContent=auditActive?"Disable second-pass review":"Enable second-pass review";
+ }
+ async function qualityAction(fn){try{await fn();await qualityProgress()}catch(e){$("gapStatus").textContent=e.message}}
+ $("gapToggle").onclick=()=>{if(!gapActive&&!confirm("Enable up to four automatically selected fixed-answer model probes each day? Your configured provider may charge. No private chat data is used."))return;return qualityAction(()=>api("knowledge-gaps/configure",{enabled:!gapActive}))};
+ $("gapLookupToggle").onclick=()=>{if(!lookupActive&&!confirm("Allow up to four public curriculum-topic lookups per day when measured weaknesses match a question? Auto search policy must be selected. No private chat text will be sent."))return;return qualityAction(()=>api("knowledge-gaps/lookup",{enabled:!lookupActive}))};
+ $("gapRun").onclick=async()=>{if(!confirm("Run one fixed-answer probe using your configured server model? Provider charges may apply."))return;const b=$("gapRun");b.disabled=true;try{await qualityAction(()=>api("knowledge-gaps/run",{},180000))}finally{b.disabled=false}};
+ $("auditToggle").onclick=()=>{if(!auditActive&&!confirm("Enable up to eight additional reviews per day with your configured server model? Each review reuses the current question, draft and selected source excerpts and may incur charges."))return;return qualityAction(()=>api("answer-audit/configure",{enabled:!auditActive}))};
+
+ async function learningProgress(){const [d,c]=await Promise.all([api("discovery"),api("cognition")]);discoveryActive=d.configured;$("serverLearningToggle").textContent=d.configured?"Pause server discovery":"Enable server discovery";$("serverLearningStatus").textContent="Discovery "+(d.enabled?"active":"paused or disabled")+" · "+(d.counts?.learned||0)+" researched topics · "+(c.response_reviews?.reviewed||0)+" reviewed responses · "+(c.response_reviews?.needs_attention||0)+" flagged for attention."}
+ async function learningAction(fn){try{await fn();await learningProgress()}catch(e){$("serverLearningStatus").textContent=e.message}}
+ $("serverLearningRefresh").onclick=()=>learningAction(qualityProgress);
+ $("serverLearningToggle").onclick=()=>learningAction(()=>api("discovery/configure",{enabled:!discoveryActive}));
+ $("serverLearningRun").onclick=async()=>{if(!confirm("Run one public-source discovery cycle on your server?"))return;const button=$("serverLearningRun");button.disabled=true;try{await learningAction(()=>api("discovery/run",{},180000))}finally{button.disabled=false}};
+
+ const label=document.createElement("label");label.htmlFor="browserModelRemember";label.textContent="Save browser replies and review results to server history";$("browserModelRemember").parentElement?.append(label);
+ api("status").then(s=>{serverProvider=s.provider+" · "+(s.model||"tools only");$("serverModeStatus").textContent="Server: "+serverProvider+" · "+s.deployment.version+". Server history is shared across chats; device conversations are stored separately. ";refresh()}).catch(e=>{$("serverModeStatus").textContent="Server status unavailable: "+e.message});
+}
+async function serverReply(q){
+ stage("Requesting server response…");
+ const r=await api("chat",{question:q},330000);
+ const b=result({answer:r.answer||"No written response returned.",tool:"chat",server:true,outcome:"response",review:r.review,audit:r.audit});
+ for(const x of r.sources||[]){try{const u=new URL(x.url);if(u.protocol!=="https:"||u.username||u.password)continue;const a=document.createElement("a");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent=x.title+" — "+(x.publisher||"source");const line=document.createElement("p");line.append(a);b.append(line)}catch{}}
+ for(const a of r.artifacts||[]){if(!/^\/api\/artifacts\/[a-f0-9]{32}\.(pdf|docx|md|txt)$/.test(a.url))continue;const link=document.createElement("a");link.href=a.url;link.textContent="Download "+a.name;b.append(link)}
+ if(r.research_errors?.length||r.workflow_errors?.length){const p=document.createElement("p");p.textContent=[...(r.research_errors||[]),...(r.workflow_errors||[])].join("; ");b.append(p)}
+ if(r.image_prompt&&r.image_backend?.available){
+  const cloud=["openrouter","cloudflare"].includes(r.image_backend.provider);
+  if(!cloud||confirm("Generate through "+r.image_backend.provider+"? Your prompt will be sent to this provider and charges may apply.")){
+   try{stage("Generating image on the server…");const job=await api("image",{question:r.image_prompt,confirm_cloud:cloud});if(!/^[a-zA-Z0-9_-]{1,80}$/.test(job.id))throw Error("Invalid image job.");
+    let url="";for(let i=0;i<180;i++){const j=await api("studio/job/"+job.id);if(j.status==="failed")throw Error(j.error||"Image generation failed.");if(j.status==="done"){url=j.result?.url||"";break}await new Promise(resolve=>setTimeout(resolve,2000))}
+    if(!/^\/api\/images\/[a-f0-9]{32}\.png$/.test(url))throw Error("Image not ready or returned an unsupported URL. Check the server gallery.");
+    const image=document.createElement("img");image.src=url;image.alt="Generated image";image.className="server-image";b.append(image);const a=document.createElement("a");a.href=url;a.textContent="Open generated image";b.append(a);
+   }catch(e){const p=document.createElement("p");p.textContent=e.message;b.append(p)}
+  }else notice("Image generation cancelled.");
+ }
+ if(r.weather){const a=document.createElement("a");a.href="/classic";a.textContent="Open server console for detailed weather controls";b.append(a)}
+}
+function refresh(){$("provider").textContent=hosted&&executionMode==="server"?"Server · "+(serverProvider||"configured model"):window.AidenBrowserChat?.label()||"Local tools"}
 function bubble(who,text){document.querySelector(".welcome")?.remove();const b=document.createElement("div");b.className="bubble "+(who==="You"?"user":"assistant");const label=document.createElement("strong");label.textContent=who;const body=document.createElement("div");body.className="message-body";body.textContent=text;b.messageBody=body;b.append(label,body);$("messages").append(b);return b}
 function stage(text,cancel=null){$("presence").textContent=text;activeCancel=cancel;const stop=$("stopGeneration");stop.hidden=!cancel;stop.disabled=!cancel||stopRequested}
 function editPrompt(text){if(busy)return;$("question").value=text;$("question").focus();notice("Edit the prompt, then send it as a new message. Earlier results are unchanged.")}
@@ -21,8 +79,10 @@ function result(r,reuse=null,retry=null){
  if(r.context)lastContext=r.context;
  else if(r.tool==="knowledge"&&(r.sources?.length||r.topic))lastContext={kind:"knowledge",sources:r.sources||[],topic:r.topic||r.sources?.[0]?.target.name};
  else if(r.tool==="developer")lastContext={kind:"developer"};
- if(r.tool){const label=document.createElement("small");label.className="tool-tag";label.textContent={knowledge:"Knowledge · saved sources",developer:"Developer · local workspace",gallery:"Device gallery",image:"Local image engine",memory:"Device memory",website:"Local website builder",code:"Local source drafting",chat:r.sources?.length?"Browser model · supplied saved excerpts, not independently verified":"Browser model · not independently verified",status:"Aiden · operational information",self:"Measured operational self-model",calculation:"Local calculation"}[r.tool]||r.tool;b.append(label)}
- AidenHistory.record("Aiden",r.answer,r.sources||[],r.tool==="chat"&&r.outcome==="response");AidenSelfModel.record(r.tool||"status",r.outcome||"response");const correctQuestion=lastReviewable;AidenMessageUI.assistantActions(b,r.answer,{retry,rate:v=>AidenSelfModel.rate(v),correct:correctQuestion?()=>{if(busy)return;$("question").value="Teach me: "+correctQuestion+" => ";$("question").focus();notice("Add your corrected answer, then send. You will be asked to confirm memory storage.")}:null});if(r.outcome!=="stopped")speak(r.answer);return b
+ if(r.audit&&r.audit.status!=="not_requested"){const p=document.createElement("small");p.className="tool-tag";p.textContent="Second-pass model review: "+r.audit.status.replaceAll("_"," ")+" (not independent verification).";b.append(p)}
+ if(r.review?.flags?.length){const p=document.createElement("small");p.className="tool-tag";p.textContent="Response review: "+r.review.flags.join(", ").replaceAll("_"," ")+" — not a factual verification.";b.append(p)}
+ if(r.tool){const label=document.createElement("small");label.className="tool-tag";label.textContent={knowledge:"Knowledge · saved sources",developer:"Developer · local workspace",gallery:"Device gallery",image:"Local image engine",memory:"Device memory",website:"Local website builder",code:"Local source drafting",chat:r.server?"Server · configured provider or tool":r.sources?.length?"Browser model · supplied saved excerpts, not independently verified":"Browser model · not independently verified",status:"Aiden · operational information",self:"Measured operational self-model",calculation:"Local calculation"}[r.tool]||r.tool;b.append(label)}
+ AidenHistory.record("Aiden",r.answer,r.sources||[],!r.server&&r.tool==="chat"&&r.outcome==="response");AidenSelfModel.record(r.tool||"status",r.outcome||"response");const correctQuestion=lastReviewable;AidenMessageUI.assistantActions(b,r.answer,{retry,rate:v=>AidenSelfModel.rate(v),correct:correctQuestion?()=>{if(busy)return;$("question").value="Teach me: "+correctQuestion+" => ";$("question").focus();notice("Add your corrected answer, then send. You will be asked to confirm memory storage.")}:null});if(r.outcome!=="stopped")speak(r.answer);return b
 }
 async function imageRoute(q,force){
  const neural=AidenVisionMini.request(q,force),explicitNeural=/\bneural\b/i.test(q)&&(/^(?:please )?(?:generate|create|render|make|produce|draw|paint|neural\s*:)/i.test(q)||force);
@@ -70,6 +130,7 @@ async function runTask(input,forceImage=false){
  const q=plan.text;
  if(/^(?:open|show) (?:the )?(?:settings|preferences)[.!?]*$/i.test(q)){result({answer:"Opening Settings. You can manage the model, memory, learning and data here.",tool:"status"});afterSend=()=>AidenInterface.openSettings();return}
  if(/^(?:load|enable|start) (?:the )?browser (?:AI|model)[.!?]*$/i.test(q)){result({answer:"Opening the model settings. Choose Load browser AI to confirm the optional model download.",tool:"status"});afterSend=()=>AidenInterface.openSettings("Conversation");return}
+ if(hosted&&executionMode==="server"&&!forceImage){await serverReply(q);return}
  const combined=!forceImage&&q.match(/^research (.+?) (?:and then|and) (?:review|assess|compare) (?:the )?(?:sources|evidence|references)[.!?]*$/i);
  if(combined){
   stage("Retrieving requested public references…","knowledge");
@@ -120,7 +181,7 @@ async function send(forceImage=false){
   const visible=file?q+"\n[Attached: "+file.name+"]":q;userBubble(visible);AidenHistory.record("You",visible);scroll();
   if(file){activeQuestion=q;lastContext=null;result(AidenInterface.inspect(q,file));return}
 
-  const tasks=forceImage?[q]:R.split(q);
+  const tasks=forceImage||hosted&&executionMode==="server"?[q]:R.split(q);
   for(let i=0;i<tasks.length;i++){
    if(i>0&&/^run (?:the )?(?:code )?tests$/i.test(tasks[i])&&lastContext?.kind!=="developer"){result({answer:"Save the generated source to the programming draft and add appropriate test cases before testing that code.",tool:"status"});break}
    if(i>0&&/^save (?:it|this image|the image)$/i.test(tasks[i])&&lastContext?.kind!=="image"){result({answer:"No new image was successfully generated in this request; I won't save an older image by mistake.",tool:"status"});break}

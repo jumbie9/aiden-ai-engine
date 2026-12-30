@@ -3,7 +3,7 @@
 const SDK="https://esm.run/@mlc-ai/web-llm@0.2.89";
 const MODELS={compact:{f16:"Qwen2.5-0.5B-Instruct-q4f16_1-MLC",f32:"Qwen2.5-0.5B-Instruct-q4f32_1-MLC"},balanced:{f16:"Qwen2.5-1.5B-Instruct-q4f16_1-MLC",f32:"Qwen2.5-1.5B-Instruct-q4f32_1-MLC"}};
 const LANGUAGES=new Set(["python","javascript","html","css","json","typescript","java","csharp","cpp","sql","bash","text"]);
-const system={role:"system",content:"You are Aiden Aether, a helpful browser assistant. Be natural, concise and accurate. Explain clearly, use simple Markdown when helpful, and acknowledge uncertainty. The host app has separate local tools; you are the text model and cannot call those tools or access live sources yourself. For questions about your own awareness, answer about Aiden as software, not human meditation or exercise. Consider intent, context, uncertainty and alternatives before answering. Describe operational reflection and learning only when supported; do not claim actions you did not perform, subjective consciousness, or genuine feelings. Finish with a complete thought within the token budget."};
+const system={role:"system",content:"You are Aiden Aether, a helpful browser assistant. Be natural, concise and accurate. Explain clearly, use simple Markdown when helpful, and acknowledge uncertainty. The host app has separate local tools; you are the text model and cannot call those tools or access live sources yourself. For questions about your own awareness, answer about Aiden as software, not human meditation or exercise. Consider intent, context, uncertainty and alternatives before answering. Describe operational reflection and learning only when supported; do not claim actions you did not perform, subjective consciousness, or genuine feelings. Describe measured capabilities and practical improvement plans, not repetitive generic limitations. Mention consciousness or genuine feelings only when relevant. Finish with a complete thought within the token budget."};
 let engine=null,model=null,history=[],busy=false,tier="compact",activeId=null,activeType=null,interrupted=false;
 function emit(id,type,data={}){self.postMessage({id,type,...data});}
 self.onmessage=async ({data})=>{
@@ -74,9 +74,19 @@ self.onmessage=async ({data})=>{
    answer=answer.trim();
    if(interrupted){emit(id,"answer",{model,answer,stopped:true,finish:"stopped"});return}
    if(!answer)throw Error("Browser model did not return a usable text response.");
+   // Exact integer equation checks without eval or executing generated code.
+   const discrepancies=[];const mathText=answer.replace(/```[\s\S]*?```|`[^`]+`/g,"");
+   for(const m of [...mathText.matchAll(/(?<![\w.])(-?\d{1,8})\s*([+*×÷/-])\s*(-?\d{1,8})\s*=\s*(-?\d{1,12})(?![\w./])/g)].slice(0,12)){
+    const a=BigInt(m[1]),b=BigInt(m[3]),c=BigInt(m[4]),op=m[2];let valid=true,expected="";
+    if(op==="+"||op==="-"||op==="*"||op==="×"){const n=op==="+"?a+b:op==="-"?a-b:a*b;valid=n===c;expected=String(n)}
+    else if(b!==0n){valid=a===b*c;expected=a%b===0n?String(a/b):String(a)+"/"+String(b)}else continue;
+    if(!valid)discrepancies.push({equation:m[0],expected});
+   }
+   if(discrepancies.length)answer+="\n\nCalculator check: "+discrepancies.slice(0,3).map(x=>x.equation+" → calculated "+x.expected).join("; ")+". Review these equations if they were presented as true.";
    // Earlier pairs are context, not long-term memory. Keep a bounded recent window.
    history=[...(grounded?history:context),turn,{role:"assistant",content:answer}].slice(-8);
-   emit(id,"answer",{answer,model,stopped:false,finish});
+   const flags=[];if(discrepancies.length)flags.push("arithmetic_discrepancy");if(finish==="length")flags.push("generation_limit");if(answer.endsWith(":")||answer.endsWith(",")||answer.split("```").length%2===0)flags.push("possible_incompletion");
+   emit(id,"answer",{answer,model,stopped:false,finish,review:{flags,status:flags.length?"needs_attention":"checked",scope:"Structural and bounded integer arithmetic checks; facts not independently verified."}});
   }
  }catch(e){if(interrupted){emit(id,"answer",{model,answer:"",stopped:true,finish:"stopped"});}else{engine=null;emit(id,"error",{message:String(e?.message||e).slice(0,400)});}}
  finally{busy=false;activeId=null;activeType=null;interrupted=false;}

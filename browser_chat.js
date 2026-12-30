@@ -5,7 +5,7 @@
  const choice=$("browserModelChoice");
  const standalone=document.documentElement?.dataset?.aidenStandalone==="true";
  const scriptUrl=document.currentScript?.src;
- const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.6.1',scriptUrl).href:'/static/browser_engine_worker.js';
+ const workerURL=scriptUrl?new URL('browser_engine_worker.js?v=5.8.0',scriptUrl).href:'/static/browser_engine_worker.js';
  const models={compact:new Set(["Qwen2.5-0.5B-Instruct-q4f16_1-MLC","Qwen2.5-0.5B-Instruct-q4f32_1-MLC"]),balanced:new Set(["Qwen2.5-1.5B-Instruct-q4f16_1-MLC","Qwen2.5-1.5B-Instruct-q4f32_1-MLC"])};
  let selected=false,ready=false,worker=null,pending=null,serial=0,model="",tier="compact";
  const modelLabel=()=>tier==="balanced"?"Qwen 1.5B":"Qwen 0.5B";
@@ -53,7 +53,7 @@
   if(ready||pending)return;
   tier=choice?.value==="balanced"?"balanced":"compact";
   if(!confirm("Load "+modelLabel()+" on this device? First download may be hundreds of MB or more; the larger model needs considerably more memory. Continue only if workplace policy permits this. Browser prompts are not sent to a paid AI provider."))return;
-  selected=true;syncButtons(true);display("Checking browser inference…");
+  selected=true;if(!standalone)globalThis.AidenHosted?.selectDevice();syncButtons(true);display("Checking browser inference…");
   try{
    if(!window.isSecureContext||!window.Worker)throw Error("Browser AI needs a secure page and worker support.");
    destroy();const active=new Worker(workerURL,{type:"module"});worker=active;
@@ -67,7 +67,7 @@
  server.onclick=()=>{
   if(typeof busy!=="undefined"&&busy)return;
   destroy();selected=false;remember.checked=false;syncButtons();display(standalone?"Browser model stopped. Local tools remain available.":"Server chat selected. Browser conversation context was cleared.");
-  if(typeof refresh==="function")refresh();
+  if(!standalone)globalThis.AidenHosted?.selectServer();if(typeof refresh==="function")refresh();
  };
  async function reply(question,onDelta=null,references=[]){
   if(!selected||!ready)throw Error("Browser model is not ready. Retry loading or explicitly switch to server AI.");
@@ -76,9 +76,9 @@
   try{
    const memory=references.length?"":globalThis.AidenBrowserWorkspace?.context(question)||"";
    const result=await call("chat",{question,memory,references},180000,onDelta);
-   const response={answer:result.answer,sources:[],research_errors:[],mode:"browser_chat",freshness:"browser_unverified",tone:"neutral",stopped:!!result.stopped,finish:result.finish||"unknown"};
-   if(!standalone&&remember.checked){
-    try{const saved=await api("browser-chat/record",{question,answer:result.answer,model},10000);response.chat_id=saved.chat_id;}
+   const response={answer:result.answer,sources:[],research_errors:[],mode:"browser_chat",freshness:"browser_unverified",tone:"neutral",stopped:!!result.stopped,finish:result.finish||"unknown",review:result.review};
+   if(!standalone&&remember.checked&&!result.stopped){
+    try{const saved=await api("browser-chat/record",{question,answer:result.answer,model,finish:["stop","length"].includes(result.finish)?result.finish:"unknown"},10000);response.chat_id=saved.chat_id;if(!response.review)response.review=saved.review;}
     catch(e){notice("Browser reply generated, but history was not saved: "+e.message);}
    }
    display(result.stopped?"Generation stopped. Browser AI remains loaded.":"Browser AI ready. No cloud inference fallback was used.");

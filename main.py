@@ -3,18 +3,20 @@ from portable_ops import session_lock
 import os, secrets, threading, tempfile, subprocess, sys, uuid, time
 from pathlib import Path
 from fastapi import FastAPI, Depends, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, HTMLResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
-from nexora import config, store, research, engine, evolution, scenario, image_studio, creative_studio, autonomy, crawler, lexicon, weather, discovery, cloud_image, gallery, native, assistant_tools, personal_memory, cognition, preferences, image_intent, runtime_mode, workflow, languages, proficiency, training, metacognition
+from nexora import config, store, research, engine, evolution, scenario, image_studio, creative_studio, autonomy, crawler, lexicon, weather, discovery, cloud_image, gallery, native, assistant_tools, personal_memory, cognition, preferences, image_intent, runtime_mode, workflow, languages, proficiency, training, metacognition, knowledge_gaps, answer_audit
 stop=threading.Event()
 def worker():
     while not stop.is_set():
         tasks={"language":(languages.enabled,languages.cycle),
                "discovery":(discovery.enabled,discovery.cycle),
-               "assessment":(proficiency.allowed,proficiency.cycle)}
+               "assessment":(proficiency.allowed,proficiency.cycle),
+               "knowledge_gaps":(knowledge_gaps.enabled,knowledge_gaps.cycle)}
         try:order=metacognition.worker_order()
         except Exception:order=list(tasks)
+        if "knowledge_gaps" not in order:order.append("knowledge_gaps")
         for key in order:
             if stop.is_set():break
             try:
@@ -49,13 +51,36 @@ async def headers(request,call_next):
     r.headers["X-Content-Type-Options"]="nosniff"
     r.headers["X-Frame-Options"]="DENY"
     r.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    if request.url.path=="/workspace/":
+        r.headers["Content-Security-Policy"]="default-src 'self'; script-src 'self'; style-src 'self' 'sha256-daeaezVoS9WIM/UcGFy9gvEyUNEAFXy3+x29P5siGVg='; img-src 'self' data: blob:; connect-src 'self' https://en.wikipedia.org; worker-src 'self'; frame-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    elif request.url.path=="/workspace/browser_engine_worker.js":
+        r.headers["Content-Security-Policy"]="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://esm.run https://esm.sh https://cdn.jsdelivr.net; connect-src https://esm.run https://esm.sh https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.xethub.hf.co https://raw.githubusercontent.com https://github.com https://*.githubusercontent.com; worker-src 'self' blob:"
     return r
 @app.exception_handler(ValueError)
 async def values(request,exc): return JSONResponse({"detail":str(exc)[:500]},status_code=400)
 @app.get("/healthz")
 def health(): return {"status":"ok","version":config.VERSION,"profile":config.PROFILE}
 @app.get("/",dependencies=[Depends(auth)])
-def home(): return FileResponse(config.ROOT/"static/index.html")
+def home(): return RedirectResponse("/workspace/")
+@app.get("/classic",dependencies=[Depends(auth)])
+def classic():return FileResponse(config.ROOT/"static/index.html")
+WORKSPACE = config.ROOT/"workspace" if (config.ROOT/"workspace/index.html").exists() else config.ROOT
+@app.get("/workspace/",dependencies=[Depends(auth)])
+def workspace():
+    page=(WORKSPACE/"index.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace('data-aiden-standalone="true"','data-aiden-standalone="false"'))
+@app.get("/workspace/{name}",dependencies=[Depends(auth)])
+def workspace_asset(name:str):
+    import re
+    # Allow only shipped frontend source and fixed public model data, never server files.
+    page=(WORKSPACE/"index.html").read_text(encoding="utf-8")
+    allowed=set(re.findall(r'(?:src|href)="\./([a-zA-Z0-9_.-]+)\?',page))
+    allowed.update({"browser_engine_worker.js","curriculum.json","starters.json","vision-mini-v1.json","vision2-v1.json"})
+    if name not in allowed and not re.fullmatch(r"vision(?:-mini|2)-[a-z]+-v1\.(?:i8|i16)",name):raise HTTPException(404)
+    path=WORKSPACE/name
+    if not path.is_file():raise HTTPException(404)
+    return FileResponse(path)
+
 @app.get("/static/{name}",dependencies=[Depends(auth)])
 def static(name:str):
     if name not in {"app.js","style.css","studio.js","creative_studio.js","autonomy.js","crawler_ui.js","weather_ui.js","discovery_ui.js","gallery.js","mic.js","cognition.js","settings.js","image_viewer.js","languages_ui.js"}: raise HTTPException(404)
@@ -72,6 +97,20 @@ class Option(BaseModel):
     failure:float=Field(ge=-1e10,le=1e10,allow_inf_nan=False)
 class Options(BaseModel): options:list[Option]=Field(min_length=2,max_length=10)
 D=[Depends(auth),Depends(change)]
+class BrowserRecord(BaseModel):
+    question:str=Field(min_length=1,max_length=800)
+    answer:str=Field(min_length=1,max_length=8000)
+    model:str=Field(min_length=1,max_length=100)
+    finish:str=Field(default="unknown",pattern="^(stop|length|unknown)$")
+@app.post("/api/browser-chat/record",dependencies=D)
+def browser_record(q:BrowserRecord):
+    from nexora import response_review,self_reflection
+    if q.model not in {"Qwen2.5-0.5B-Instruct-q4f16_1-MLC","Qwen2.5-0.5B-Instruct-q4f32_1-MLC","Qwen2.5-1.5B-Instruct-q4f16_1-MLC","Qwen2.5-1.5B-Instruct-q4f32_1-MLC"}:raise HTTPException(400,"Unknown browser model")
+    chat_id=store.remember(q.question,q.answer,[])
+    review=response_review.assess(q.answer,finish=q.finish)
+    response_review.record(review,"browser")
+    self_reflection.record({"mode":"conversation","sources":[]})
+    return {"chat_id":chat_id,"review":review}
 class WeatherLocation(BaseModel): location:str=Field(min_length=1,max_length=120)
 @app.post("/api/weather",dependencies=D)
 def weather_report(q:WeatherLocation):
@@ -137,8 +176,20 @@ def get_preferences():return {"preferences":preferences.get(),"capabilities":ass
 def save_preferences(q:preferences.Preferences):return {"preferences":preferences.save(q)}
 @app.get("/api/cognition",dependencies=[Depends(auth)])
 def cognitive_status():
-    from nexora import self_reflection,affect
-    return {**cognition.status(),"self_model":metacognition.status(),"reflection_journal":self_reflection.status(),"simulated_affect":affect.status()}
+    from nexora import self_reflection,affect,response_review
+    return {"response_reviews":response_review.status(),**cognition.status(),"self_model":metacognition.status(),"reflection_journal":self_reflection.status(),"simulated_affect":affect.status()}
+@app.get("/api/knowledge-gaps",dependencies=[Depends(auth)])
+def gap_status():return knowledge_gaps.status()
+@app.post("/api/knowledge-gaps/configure",dependencies=D)
+def gap_config(q:DiscoverySwitch):return knowledge_gaps.configure(q.enabled)
+@app.post("/api/knowledge-gaps/lookup",dependencies=D)
+def gap_lookup(q:DiscoverySwitch):return knowledge_gaps.configure_lookup(q.enabled)
+@app.post("/api/knowledge-gaps/run",dependencies=D)
+def gap_run():return knowledge_gaps.cycle(manual=True)
+@app.get("/api/answer-audit",dependencies=[Depends(auth)])
+def audit_status():return answer_audit.status()
+@app.post("/api/answer-audit/configure",dependencies=D)
+def audit_config(q:DiscoverySwitch):return answer_audit.configure(q.enabled)
 @app.post("/api/cognition/configure",dependencies=D)
 def cognitive_config(q:DiscoverySwitch):return cognition.configure(q.enabled)
 @app.post("/api/cognition/refresh",dependencies=D)
