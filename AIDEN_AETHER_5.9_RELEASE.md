@@ -1,0 +1,23 @@
+# Aiden Aether 5.9.0 — Animated personal avatar
+
+## What's new
+- The unified conversation has a persistent avatar panel. Your earlier portrait is migrated automatically when the same browser and web origin still contain the private classic portrait under the existing browser storage key.
+- Choose portrait imports a square-cropped, local JPEG copy of your PNG/JPEG/WebP image. The animation is calibrated to the cyan portrait of Aiden that was previously created from your reference photos. Different face positions in replacement images may require recalibration.
+- The avatar's mouth actually deforms while speech is active, with periodic blinking and a speaking outline. This is an approximate 2D, event-driven animation, not a generated video or phoneme-accurate facial rig. The original portrait is displayed at rest; blinking temporarily deforms the eye regions.
+- Speech starts with the browser's speech engine, and the avatar only speaks visually after its start event. Optional speech-synchronized text reveals completed words at boundary events or a completed phrase when the browser does not supply word boundaries. Long replies are split into manageable chunks without truncation. A voice error, stop or timeout reveals the full text and resets the mouth.
+- Replay voice, Stop voice, Mute voice, Minimize, and Choose portrait are available in the main chat. Settings → General contains Speak replies, Reveal reply with speech, Test animated voice, and Remove private portrait. Speech and synchronized reveal default on for a new browser; an existing muted setting is preserved.
+- Local/device mode uses a browser-reported local speech voice only. In hosted/server mode a local voice is preferred; the browser may use its default speech service if no local voice is available. Your operating system and browser determine voice availability and may require a click before playback. No additional voice API key is required.
+- The portrait is never included in the public web assets or sent to the server/model. Browser storage is per browser/origin. It will not follow you to a different browser, account or site; import it there manually. Anyone with access to that browsing profile may be able to access the stored portrait. Removing it clears the saved portrait on that origin; existing browser backups are not affected.
+- The classic console remains available. The 5.8 knowledge-gap learning, proactive lookup, second-pass review, memory and all existing model choices remain in place. Nothing changes your Render keys or provider settings.
+
+## Update the existing Render service
+1. Back up your existing GitHub source and database through the server console. Do not delete the Render service or persistent disk.
+2. Extract the release. Upload **only the contents of the aiden-ai-engine-main folder** to the ROOT of the existing GitHub repository, preserving the folder structure. Do not upload the outer PRIVATE_AVATAR directory or the private portrait. Commit the update.
+3. In the existing Render service, select Manual Deploy → Deploy latest commit. Leave working environment settings untouched.
+4. Check /healthz reports version 5.9.0. Open the main app, sign in, and refresh (Ctrl+F5). 
+5. If Aiden's portrait is not already visible, click Choose portrait and select Friendly futuristic boy avatar.png in the PRIVATE_AVATAR folder of the extracted release. The image remains on your browser. 
+6. In Settings → General, verify Speak replies and Reveal reply with speech are enabled. Click Test animated voice, then ask Aiden a question. If the browser blocks automatic speech, use Replay voice. If the device mode reports no local voice, install/enable an operating-system speech voice or try server mode with your configured model.
+7. If you use GitHub Pages, the same source can run there, but the photo must be imported separately because it is a different web origin.
+
+## Verification
+70 selected Python regression tests passed (authenticated workspace routes, existing knowledge and audit features, deployment configuration, metacognition, affect and other core behavior). Node tests for unified UI, worker streaming and the new avatar/speech controller passed. The new controller test uses simulated browser speech events and canvas calls to verify mouth deformation, portrait migration, word progress, correct start/end state, long-response chunking, stop/cancel, fallback, and privacy. No real Render deploy, browser audio playback, or visual live-browser test was performed in this environment (Chromium executable unavailable). Voice timing and appearance must be confirmed on your computer. The 2D mouth approximation depends on the selected browser voice's event support.

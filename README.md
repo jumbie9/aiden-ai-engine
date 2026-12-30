@@ -1,4 +1,6 @@
-# Aiden Aether 4.16 — Cloud and Portable Edition
+# Aiden Aether 5.9.0 — Animated Avatar & Unified Workspace
+
+**Start with AIDEN_AETHER_5.9_RELEASE.md.** This version restores the animated private portrait in the main chat on Render and GitHub Pages, with speech events and optional synchronized text. It retains the 5.8 knowledge-gap and response-review controls. The historical 4.x documentation below remains available for earlier features.
 
 **New in 4.16: Persistent simulated affect, signal-based emotional-state updates, and affect-aware conversation. See AFFECT_4.16.md.**
 
