@@ -68,7 +68,13 @@ function editPrompt(text){if(busy)return;$("question").value=text;$("question").
 function userBubble(text){const b=bubble("You",text);AidenMessageUI.userActions(b,text,editPrompt);return b}
 function beginStream(){const b=bubble("Aiden","");b.className+=" streaming";b.setAttribute("aria-busy","true");return b}
 function scroll(){$("messages").scrollTop=$("messages").scrollHeight}
-function speak(text){if(!$("speak").checked||!window.speechSynthesis||!window.SpeechSynthesisUtterance)return;try{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text.slice(0,3000)))}catch{}}
+function speak(text,b,formatted){
+ if(!AidenVoice.enabled())return;
+ const sync=AidenVoice.sync()&&!!b;
+ const done=()=>{if(!sync)return;b.messageBody.textContent=text;if(formatted)AidenMessageUI.format(b.messageBody,text);scroll()};
+ if(sync)b.messageBody.textContent="";
+ AidenVoice.speak(text,{localOnly:executionMode==="device",onProgress:part=>{if(sync){b.messageBody.textContent=part;scroll()}},onComplete:done});
+}
 function result(r,reuse=null,retry=null){
  lastReviewable=(r.outcome!=="error"&&r.outcome!=="stopped"&&(r.tool==="chat"||r.tool==="knowledge"||r.correctionRecall)&&AidenCorrections.eligible(activeQuestion))?activeQuestion:null;
  const b=reuse||bubble("Aiden",r.answer);b.className="bubble assistant";b.setAttribute("aria-busy","false");b.messageBody.textContent=r.answer;
@@ -82,7 +88,7 @@ function result(r,reuse=null,retry=null){
  if(r.audit&&r.audit.status!=="not_requested"){const p=document.createElement("small");p.className="tool-tag";p.textContent="Second-pass model review: "+r.audit.status.replaceAll("_"," ")+" (not independent verification).";b.append(p)}
  if(r.review?.flags?.length){const p=document.createElement("small");p.className="tool-tag";p.textContent="Response review: "+r.review.flags.join(", ").replaceAll("_"," ")+" — not a factual verification.";b.append(p)}
  if(r.tool){const label=document.createElement("small");label.className="tool-tag";label.textContent={knowledge:"Knowledge · saved sources",developer:"Developer · local workspace",gallery:"Device gallery",image:"Local image engine",memory:"Device memory",website:"Local website builder",code:"Local source drafting",chat:r.server?"Server · configured provider or tool":r.sources?.length?"Browser model · supplied saved excerpts, not independently verified":"Browser model · not independently verified",status:"Aiden · operational information",self:"Measured operational self-model",calculation:"Local calculation"}[r.tool]||r.tool;b.append(label)}
- AidenHistory.record("Aiden",r.answer,r.sources||[],!r.server&&r.tool==="chat"&&r.outcome==="response");AidenSelfModel.record(r.tool||"status",r.outcome||"response");const correctQuestion=lastReviewable;AidenMessageUI.assistantActions(b,r.answer,{retry,rate:v=>AidenSelfModel.rate(v),correct:correctQuestion?()=>{if(busy)return;$("question").value="Teach me: "+correctQuestion+" => ";$("question").focus();notice("Add your corrected answer, then send. You will be asked to confirm memory storage.")}:null});if(r.outcome!=="stopped")speak(r.answer);return b
+ AidenHistory.record("Aiden",r.answer,r.sources||[],!r.server&&r.tool==="chat"&&r.outcome==="response");AidenSelfModel.record(r.tool||"status",r.outcome||"response");const correctQuestion=lastReviewable;AidenMessageUI.assistantActions(b,r.answer,{retry,rate:v=>AidenSelfModel.rate(v),correct:correctQuestion?()=>{if(busy)return;$("question").value="Teach me: "+correctQuestion+" => ";$("question").focus();notice("Add your corrected answer, then send. You will be asked to confirm memory storage.")}:null});if(r.outcome!=="stopped")speak(r.answer,b,r.tool==="chat");return b
 }
 async function imageRoute(q,force){
  const neural=AidenVisionMini.request(q,force),explicitNeural=/\bneural\b/i.test(q)&&(/^(?:please )?(?:generate|create|render|make|produce|draw|paint|neural\s*:)/i.test(q)||force);
@@ -107,7 +113,7 @@ async function chatReply(q,grounded=null){
  const review=rows.length?AidenEvidenceCore.compare(rows,grounded.topic):null;
  stage(rows.length?"Generating a local reply with saved evidence…":"Generating a local reply…","model");let partial="",streamed=null;
  try{
-  const r=await AidenBrowserChat.reply(q,delta=>{if(!streamed)streamed=beginStream();partial+=delta;streamed.messageBody.className="message-body formatted";AidenMessageUI.format(streamed.messageBody,partial);scroll()},refs);
+  const r=await AidenBrowserChat.reply(q,delta=>{if(!streamed)streamed=beginStream();partial+=delta;streamed.messageBody.className="message-body formatted";if(!AidenVoice.sync())AidenMessageUI.format(streamed.messageBody,partial);scroll()},refs);
   const text=r.stopped?(r.answer||partial||"")+(r.answer||partial?"\n\n[Generation stopped; partial reply.]":"Generation stopped before text was produced."):r.answer+(r.finish==="length"?"\n\n[Response reached the local generation limit. Ask me to continue or elaborate on a specific point.]":"");
   result({...r,answer:text,tool:"chat",outcome:r.stopped?"stopped":"response",...(rows.length?{sources:rows,topic:grounded.topic,context:review.context}: {})},streamed,()=>{if(busy)return;$("question").value=grounded?"Reason using saved knowledge: "+grounded.topic:q;send()});
  }catch(e){
@@ -174,7 +180,7 @@ async function runTask(input,forceImage=false){
  result({answer:"I can use built-in engines without a model. Ask me to research a public topic, learn across all subjects, generate a supported image or build a website. Load Browser AI for general conversation and custom source code.",tool:"status"})
 }
 async function send(forceImage=false){
- const q=$("question").value.trim();if(!q||busy)return;busy=true;stopRequested=false;$("send").disabled=$("image").disabled=$("newChat").disabled=true;stage("Working…");afterSend=null;
+ const q=$("question").value.trim();if(!q||busy)return;AidenVoice.stop("Ready");busy=true;stopRequested=false;$("send").disabled=$("image").disabled=$("newChat").disabled=true;stage("Working…");afterSend=null;
  try{
   if(!await AidenHistory.prepare(q)){notice("Could not open a conversation. Check history settings.");return}
   const file=AidenInterface.takeAttachment();$("question").value="";
@@ -201,7 +207,7 @@ function renderConversation(entries){
  scroll();
 }
 async function resetView(){
- lastContext=null;lastReviewable=null;activeQuestion="";AidenAdaptive.clearProposal();AidenInterface.clearAttachment();$("question").value="";if(window.speechSynthesis)speechSynthesis.cancel();
+ lastContext=null;lastReviewable=null;activeQuestion="";AidenAdaptive.clearProposal();AidenInterface.clearAttachment();$("question").value="";AidenVoice.stop("Ready");
  renderConversation(AidenHistory.entries());await AidenBrowserChat.reset(AidenHistory.entries());AidenInterface.render();refresh();
 }
 async function switchChat(id){
@@ -211,7 +217,6 @@ async function switchChat(id){
 }
 AidenInterface.switchChat=switchChat;AidenInterface.resetView=resetView;
 $("newChat").onclick=async()=>{await switchChat(null);AidenInterface.closeMobile()};
-try{$("speak").checked=localStorage.getItem("aiden-speak")==="true"}catch{}
-$("speak").onchange=()=>{try{localStorage.setItem("aiden-speak",String($("speak").checked))}catch{}if(!$("speak").checked&&window.speechSynthesis)speechSynthesis.cancel()};
+AidenVoice.init({localOnly:()=>executionMode==="device"});
 AidenHistory.init(renderConversation,AidenInterface.render);
 refresh();
