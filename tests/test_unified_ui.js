@@ -9,12 +9,18 @@ function fakeDB(){const map=new Map();return {open(name){const q={};if(!map.has(
 const db=fakeDB(),storage=new Map();
 class U extends URL{static createObjectURL(b){downloads.push(b);return "blob:test"}static revokeObjectURL(){}}
 class W{constructor(){}terminate(){}postMessage(x){modelCalls.push(x);queueMicrotask(()=>{const model="Qwen2.5-0.5B-Instruct-q4f16_1-MLC";if(x.type==="load")this.onmessage({data:{id:x.id,type:"ready",model}});if(x.type==="reset")this.onmessage({data:{id:x.id,type:"reset",model}});if(x.type==="chat"){this.onmessage({data:{id:x.id,type:"delta",model,delta:"Mock local "}});if(x.question==="Give me a long reply"){this.active=x.id;return}this.onmessage({data:{id:x.id,type:"delta",model,delta:"model response"}});this.onmessage({data:{id:x.id,type:"answer",model,answer:"Mock local model response",finish:"stop"}})}if(x.type==="stop"&&x.id===this.active){this.active=null;this.onmessage({data:{id:x.id,type:"answer",model,answer:"Mock local ",stopped:true,finish:"stopped"}})}if(x.type==="code")this.onmessage({data:{id:x.id,type:"code",model,answer:"```javascript\nfunction triple(n){return n*3;}\n```",finish:"stop"}})})}}
-function build(){
+function build(hosted=false){
  const els=new Map();for(const m of html.matchAll(/<(\w+)[^>]*\bid="([^"]+)"[^>]*>/g)){assert(!els.has(m[2]));const e=E(m[1]);e.id=m[2];els.set(m[2],e)}els.get("browserModelChoice").value="compact";
- const doc={hidden:false,documentElement:{dataset:{aidenStandalone:"true"}},currentScript:null,getElementById:i=>els.get(i),querySelectorAll:()=>[],querySelector:()=>null,createElement:E,createTextNode:t=>({textContent:t}),body:E()};
+ const doc={hidden:false,documentElement:{dataset:{aidenStandalone:hosted?"false":"true"}},currentScript:null,getElementById:i=>els.get(i),querySelectorAll:()=>[],querySelector:()=>null,createElement:E,createTextNode:t=>({textContent:t}),body:E()};
  const intervals=[];
- const c={console,Date:D,URL:U,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint8ClampedArray,Int8Array,Int16Array,Float32Array,Uint32Array,ArrayBuffer,DataView,crypto,Blob,AbortController,indexedDB:db,location:{pathname:"/aiden-ai-engine/"},document:doc,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},fetch:async(url)=>{
+ const c={console,Date:D,URL:U,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,Uint8ClampedArray,Int8Array,Int16Array,Float32Array,Uint32Array,ArrayBuffer,DataView,crypto,Blob,AbortController,indexedDB:db,location:{pathname:"/aiden-ai-engine/"},document:doc,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},fetch:async(url,opts)=>{
   const s=String(url);
+  if(hosted&&s.startsWith("/api/")){
+   requests.push({server:s,body:opts?.body?JSON.parse(opts.body):null});
+   const quality=s==="/api/knowledge-gaps"?{configured:false,tested:1,total:24,failed:1,daily_used:1,daily_limit:4,next_research_topic:"Prime number",domains:{Mathematics:{passed:0,failed:1,untested:2,unavailable:0}}}:s==="/api/answer-audit"?{configured:false,enabled:false,daily_used:0,daily_limit:8}:s==="/api/discovery"?{configured:true,enabled:true,counts:{learned:5}}:s==="/api/cognition"?{response_reviews:{reviewed:4,needs_attention:1}}:s.endsWith("/configure")||s==="/api/knowledge-gaps/run"||s==="/api/knowledge-gaps/lookup"?{status:"ok"}:null;
+   const value=quality|| (s==="/api/status"?{provider:"openrouter",model:"fixture",deployment:{version:"5.8.0"}}:s==="/api/chat"?{answer:"Hosted server answer",review:{flags:["possible_incompletion"]},sources:[]}:s==="/api/browser-chat/record"?{chat_id:123}:null);
+   if(!value)throw Error("Unexpected server path "+s);return {ok:true,json:async()=>value};
+  }
   if(s.startsWith("https://en.wikipedia.org/")){const params=new URL(s).searchParams,q=params.get("gsrsearch"),titles=q?["Elephant","African elephant","Asian elephant"]:params.get("titles").split("|");requests.push(q?{query:q,titles}:titles);return {ok:true,status:200,headers:{get:()=>null},text:async()=>JSON.stringify({query:{pages:titles.map((t,i)=>({title:t,index:i+1,ns:0,pageid:100+i,revisions:[{revid:1000+i,timestamp:"2026-12-20T00:00:00Z"}],extract:"Synthetic fixture reference for "+t+". This content is a test fixture, not real source research."}))}})}}
   const f=path.join(root,s.startsWith("http")?new URL(s).pathname.split("/").at(-1):s.replace(/^\.\//,""));const b=fs.readFileSync(f);return {ok:true,json:async()=>JSON.parse(b),text:async()=>b.toString("utf8"),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};
  },setTimeout:()=>1,clearTimeout(){},setInterval:fn=>{intervals.push(fn);return 1},confirm:()=>true,prompt:()=>"Renamed conversation",Worker:W,isSecureContext:true,addEventListener(){}};
@@ -25,6 +31,26 @@ const tick=()=>new Promise(r=>setImmediate(r));
 const flatten=e=>[e?.textContent,...(e?.children||[]).map(flatten)].filter(Boolean).join(" ");
 async function ask(h,q,expect){h.els.get("question").value=q;await h.run("send()");const txt=flatten(h.els.get("messages").children.at(-1));assert.match(txt,expect,q+": "+txt);return h.els.get("messages").children.at(-1)}
 (async()=>{
+ const hosted=build(true);await tick();
+ await ask(hosted,"Explain server cognition",/Hosted server answer.*possible incompletion/s);
+ assert.ok(requests.some(x=>x.server==="/api/chat"&&x.body.question==="Explain server cognition"));
+ await hosted.els.get("serverLearningRefresh").onclick();
+ assert.match(hosted.els.get("gapStatus").textContent,/1 \/ 24 samples tested/);
+ await hosted.els.get("gapToggle").onclick();assert.ok(requests.some(x=>x.server==="/api/knowledge-gaps/configure"&&x.body.enabled===true));
+ await hosted.els.get("auditToggle").onclick();assert.ok(requests.some(x=>x.server==="/api/answer-audit/configure"&&x.body.enabled===true));
+ await hosted.els.get("gapLookupToggle").onclick();assert.ok(requests.some(x=>x.server==="/api/knowledge-gaps/lookup"&&x.body.enabled===true));
+ await hosted.els.get("gapRun").onclick();assert.ok(requests.some(x=>x.server==="/api/knowledge-gaps/run"));
+ console.log("PASS: hosted cognitive quality controls and measured subject coverage.");
+ const before= requests.filter(x=>x.server==="/api/chat").length;
+ hosted.els.get("serverMode").value="device";hosted.els.get("serverMode").onchange();
+ await ask(hosted,"Calculate 2+2",/4/);
+ assert.equal(requests.filter(x=>x.server==="/api/chat").length,before);
+ await hosted.els.get("browserModelLoad").onclick();await ask(hosted,"Tell me a joke",/Mock local model response/);
+ assert.equal(requests.filter(x=>x.server==="/api/browser-chat/record").length,0);
+ hosted.els.get("browserModelRemember").checked=true;await ask(hosted,"Tell me another joke",/Mock local model response/);
+ assert.equal(requests.filter(x=>x.server==="/api/browser-chat/record").length,1);
+ console.log("PASS: hosted server selection, explicit device selection, no implicit browser history upload, opt-in browser history.");
+ requests.length=0;
  const h=build();await tick();assert.equal(h.c.AidenKnowledge.ready(),true);assert.equal(h.c.AidenDeveloper.ready(),true);assert.equal(h.c.AidenSelfModel.ready(),true);
  await ask(h,"Index starter knowledge",/8 starter references/);
  await ask(h,"i want you to learn the patwa of British Guyana",/Requested topic: Guyanese Creole.*8 tracks/s);assert.equal(requests[0].length,8);assert.ok(requests[0].includes("Guyanese Creole"));
